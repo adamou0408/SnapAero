@@ -4,9 +4,12 @@ const G = 9.81,
   WALL_DRAG = 0.015,
   HEAT_COEF = 0.008;
 
+/** 市郊地表粗糙長度 (m)。 */
+export const ROUGHNESS = 0.5;
+
 /** 風速剖面；profile 為 uniform 時各高度相同。 */
 export function windAt(speed10: number, y: number, profile: 'uniform' | 'log-law' = 'log-law') {
-  const z0 = 0.5; // 市郊地表粗糙長度 (m)
+  const z0 = ROUGHNESS;
   return profile === 'uniform' ? speed10 : (speed10 * Math.log(Math.max(y, 0.1) / z0 + 1)) / Math.log(10 / z0 + 1);
 }
 
