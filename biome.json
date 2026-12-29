@@ -4,10 +4,11 @@
   "files": { "includes": ["**", "!**/*.md", "!**/vendor", "!services"] },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "rules": {
-      "style": { "noNonNullAssertion": "off" },
-      "complexity": { "useMathMinMax": "off" },
+      "style": { "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
+      "complexity": { "useMathMinMax": "off", "noImportantStyles": "off" },
       "suspicious": { "noImplicitAnyLet": "off", "noAssignInExpressions": "off" }
     }
   }

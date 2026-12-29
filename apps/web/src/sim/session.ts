@@ -33,7 +33,9 @@ export class SimSession {
     this.busy = true;
     const recycle = this.spare;
     this.spare = undefined;
-    const list = recycle ? [recycle.velocity, recycle.pressure, ...(recycle.temperature ? [recycle.temperature] : [])] : [];
+    const list = recycle
+      ? [recycle.velocity, recycle.pressure, ...(recycle.temperature ? [recycle.temperature] : [])]
+      : [];
     this.post(
       { type: 'step', id: this.id, budgetMs, recycle },
       list.map((a) => a.buffer),

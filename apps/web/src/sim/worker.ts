@@ -28,7 +28,15 @@ self.onmessage = async ({ data: m }: MessageEvent<ToWorker>) => {
       if (current !== m.id) return b.dispose();
       backend = b;
       const f = b.fields();
-      send({ type: 'ready', id: m.id, info, dims: f.dims, origin: f.origin, solid: cpu(f.solid).slice(), surface: f.surface });
+      send({
+        type: 'ready',
+        id: m.id,
+        info,
+        dims: f.dims,
+        origin: f.origin,
+        solid: cpu(f.solid).slice(),
+        surface: f.surface,
+      });
       return;
     }
     if (!backend || m.id !== current) return;
@@ -41,10 +49,11 @@ self.onmessage = async ({ data: m }: MessageEvent<ToWorker>) => {
     const pressure = copy(f.pressure, m.recycle?.pressure);
     const temperature = f.temperature && copy(f.temperature, m.recycle?.temperature);
     const metrics = await backend.probe();
-    send(
-      { type: 'frame', id: m.id, time: f.time, velocity, pressure, temperature, metrics },
-      [velocity.buffer, pressure.buffer, ...(temperature ? [temperature.buffer] : [])],
-    );
+    send({ type: 'frame', id: m.id, time: f.time, velocity, pressure, temperature, metrics }, [
+      velocity.buffer,
+      pressure.buffer,
+      ...(temperature ? [temperature.buffer] : []),
+    ]);
   } catch (e) {
     send({ type: 'error', id: m.id, message: e instanceof Error ? e.message : String(e) });
   }

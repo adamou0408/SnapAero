@@ -59,7 +59,15 @@ export function Toggle(p: { id: string; label: string; on: boolean; onChange: (o
   return (
     <label htmlFor={p.id} className="flex min-h-11 cursor-pointer items-center justify-between text-base">
       {p.label}
-      <input id={p.id} type="checkbox" role="switch" checked={p.on} onChange={(e) => p.onChange(e.target.checked)} className="peer sr-only" />
+      <input
+        id={p.id}
+        type="checkbox"
+        role="switch"
+        aria-checked={p.on}
+        checked={p.on}
+        onChange={(e) => p.onChange(e.target.checked)}
+        className="peer sr-only"
+      />
       <span className="h-7 w-12 rounded-full bg-line p-0.5 transition-colors after:block after:size-6 after:rounded-full after:bg-ink after:transition-transform peer-checked:bg-key peer-checked:after:translate-x-5 peer-checked:after:bg-ground peer-focus-visible:outline-3 peer-focus-visible:outline-key" />
     </label>
   );
@@ -67,7 +75,11 @@ export function Toggle(p: { id: string; label: string; on: boolean; onChange: (o
 
 export function PrimaryButton(p: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={p.onClick} className="min-h-13 w-full rounded-xl bg-key px-5 font-bold text-ground text-lg active:brightness-90">
+    <button
+      type="button"
+      onClick={p.onClick}
+      className="min-h-13 w-full rounded-xl bg-key px-5 font-bold text-ground text-lg active:brightness-90"
+    >
       {p.children}
     </button>
   );

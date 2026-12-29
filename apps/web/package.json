@@ -10,6 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@snapaero/capture": "workspace:*",
     "@snapaero/geometry": "workspace:*",
     "@snapaero/schema": "workspace:*",
     "@snapaero/sim-core": "workspace:*",

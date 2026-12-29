@@ -225,6 +225,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@snapaero/capture':
+        specifier: workspace:*
+        version: link:../../packages/capture
       '@snapaero/geometry':
         specifier: workspace:*
         version: link:../../packages/geometry
