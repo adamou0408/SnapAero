@@ -8,13 +8,13 @@ import { SRGBColorSpace, Texture } from 'three/webgpu';
 import { buildingScene, facadeRect } from '../scene/building';
 import { loadImage } from '../scene/samples';
 import { SimSession } from '../sim/session';
-import type { AppState } from '../state';
+import type { AppState, BuildingModel } from '../state';
 
 const MODE = { temperature: 'temperature', speed: 'wind', surface: 'surface' } as const;
 
 /** 建築 3D 舞台：在 worker 裡跑風場，畫面由 @snapaero/viz 負責。 */
 export function UrbanStage(p: {
-  facade: Silhouette;
+  source: Silhouette | BuildingModel;
   settings: AppState['building'];
   onFrame: (f: FieldFrame, m: RawMetrics | null) => void;
   onError: (message: string) => void;
@@ -24,6 +24,7 @@ export function UrbanStage(p: {
   const report = useRef(p);
   report.current = p;
   const view = useRef<UrbanView | null>(null);
+  const viewed = useRef<unknown>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [unsupported, setUnsupported] = useState(false);
@@ -59,15 +60,16 @@ export function UrbanStage(p: {
   }, [attempt]);
 
   useEffect(() => {
-    const scene = buildingScene(p.facade, { ...(JSON.parse(key) as typeof physics), layer: 'temperature' });
+    const scene = buildingScene(p.source, { ...(JSON.parse(key) as typeof physics), layer: 'temperature' });
     const sim = new SimSession();
     sim.onError = (m) => report.current.onError(m);
     // 拖動滑桿時等停下來再重算
     const wait = setTimeout(() => sim.start(scene), 200);
     let texture: Texture | null = null;
     let ready = false;
-    if (p.facade.sourceImage)
-      loadImage(p.facade.sourceImage.uri)
+    const photo = 'mesh' in p.source ? null : p.source;
+    if (photo?.sourceImage)
+      loadImage(photo.sourceImage.uri)
         .then((img) => {
           texture = new Texture(img);
           texture.colorSpace = SRGBColorSpace;
@@ -92,7 +94,7 @@ export function UrbanStage(p: {
         frame,
         buildings: scene.geometry,
         reference: { windSpeed: scene.wind.speed, airDensity: airDensity(temperatureC) },
-        facade: texture ? { texture, rect: facadeRect(p.facade, scene) } : undefined,
+        facade: photo && texture ? { texture, rect: facadeRect(photo, scene) } : undefined,
         mode: MODE[report.current.settings.layer],
         temperatureRange: [temperatureC, temperatureC + 4],
         surfaceRange: [temperatureC, Math.max(temperatureC + 5, Math.ceil(hottest))],
@@ -103,7 +105,7 @@ export function UrbanStage(p: {
         controlsElement: canvas.current!,
       });
       // 只調天氣時保留使用者轉好的視角
-      if (old?.controls && mine.controls) {
+      if (old?.controls && mine.controls && viewed.current === p.source) {
         mine.camera.position.copy(old.camera.position);
         mine.controls.target.copy(old.controls.target);
         mine.controls.update();
@@ -111,6 +113,7 @@ export function UrbanStage(p: {
       stage.show(mine);
       stage.start();
       view.current = mine;
+      viewed.current = p.source;
       setLegend(mine.legend);
     };
     const loop = (now: number) => {
@@ -134,7 +137,7 @@ export function UrbanStage(p: {
       sim.dispose();
       texture?.dispose();
     };
-  }, [p.facade, key, stage]);
+  }, [p.source, key, stage]);
 
   useEffect(() => {
     if (!view.current) return;

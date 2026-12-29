@@ -1,7 +1,8 @@
 import { summarizeUrban, type UrbanSummary } from '@snapaero/analysis';
 import type { Silhouette } from '@snapaero/schema';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { readModel } from '../scene/building';
 import { sampleBuilding } from '../scene/samples';
 import { type Season, useApp } from '../state';
 import { Figure, PrimaryButton, Segmented, Slider } from './controls';
@@ -9,7 +10,7 @@ import { UrbanStage } from './UrbanStage';
 
 export function BuildingView() {
   const { t } = useTranslation();
-  const { facade, building: b, set, setBuilding } = useApp();
+  const { facade, model, building: b, set, setBuilding } = useApp();
   const [sample, setSample] = useState<Silhouette | null>(null);
   const [stats, setStats] = useState<UrbanSummary | null>(null);
   const [warm, setWarm] = useState(0);
@@ -17,7 +18,19 @@ export function BuildingView() {
   useEffect(() => {
     sampleBuilding().then(setSample);
   }, []);
-  const shape = facade ?? sample;
+  const shape = model ?? facade ?? sample;
+  const picker = useRef<HTMLInputElement>(null);
+  const open = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const { model, heightM } = await readModel(file);
+      setError(null);
+      set({ model });
+      setBuilding({ modelHeightM: heightM });
+    } catch {
+      setError(t('building.badModel'));
+    }
+  };
   // 選項文字放在物件裡，整組取出再對應
   const words = (key: 'building.from' | 'building.seasons' | 'building.facings') =>
     t(key, { returnObjects: true }) as Record<string, string>;
@@ -31,13 +44,13 @@ export function BuildingView() {
       <section className="relative h-[46dvh] shrink-0 lg:h-auto lg:flex-1" aria-label={t('mode.building')}>
         {shape && (
           <UrbanStage
-            facade={shape}
+            source={shape}
             settings={b}
             onFrame={(f, m) => {
               setStats(summarizeUrban(f, b.airC));
               setWarm(m?.warmup ?? 0);
             }}
-            onError={setError}
+            onError={(message) => setError(t('error', { message }))}
           />
         )}
         {warm < 1 && (
@@ -47,7 +60,7 @@ export function BuildingView() {
         )}
       </section>
       <section className="flex flex-col gap-3 bg-panel px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:w-96 lg:overflow-y-auto">
-        {error && <p className="m-0 text-a">{t('error', { message: error })}</p>}
+        {error && <p className="m-0 text-a">{error}</p>}
         <Segmented
           label={t('building.layer')}
           value={b.layer}
@@ -64,10 +77,30 @@ export function BuildingView() {
           <Figure name={t('building.wall')} value={deg(stats?.hottestWallC)} />
           <Figure name={t('building.ground')} value={deg(stats?.hottestGroundC)} />
         </dl>
-        <PrimaryButton onClick={() => set({ capturing: true })}>
+        <PrimaryButton onClick={() => set({ capturing: true, model: null })}>
           {t(facade ? 'photo.again' : 'building.photo')}
         </PrimaryButton>
-        {!facade && <p className="-mt-1 m-0 text-center text-dim text-sm">{t('photo.sample')}</p>}
+        <button
+          type="button"
+          onClick={() => picker.current?.click()}
+          className="min-h-12 w-full rounded-xl bg-ground px-5 text-base active:brightness-90"
+        >
+          {t('building.upload')}
+        </button>
+        {/* 不設 accept：iOS 不認得 .glb，設了會變成無法選取 */}
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          data-testid="model"
+          onChange={(e) => {
+            open(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        <p className="-mt-1 m-0 truncate text-center text-dim text-sm">
+          {model ? model.name : t(facade ? 'building.local' : 'photo.sample')}
+        </p>
         <Slider
           id="wind"
           label={t('building.wind')}
@@ -122,17 +155,30 @@ export function BuildingView() {
             onChange={(v) => setBuilding({ facingDeg: Number(v) })}
           />
         </Field>
-        <Slider
-          id="depth"
-          label={t('building.depth')}
-          value={b.depthM}
-          text={`${b.depthM} m`}
-          min={4}
-          max={60}
-          step={1}
-          onChange={(depthM) => setBuilding({ depthM })}
-        />
-        <p className="m-0 text-dim text-sm">{t('building.note')}</p>
+        {model ? (
+          <Slider
+            id="modelHeight"
+            label={t('building.modelHeight')}
+            value={b.modelHeightM}
+            text={`${b.modelHeightM} m`}
+            min={3}
+            max={300}
+            step={1}
+            onChange={(modelHeightM) => setBuilding({ modelHeightM })}
+          />
+        ) : (
+          <Slider
+            id="depth"
+            label={t('building.depth')}
+            value={b.depthM}
+            text={`${b.depthM} m`}
+            min={4}
+            max={60}
+            step={1}
+            onChange={(depthM) => setBuilding({ depthM })}
+          />
+        )}
+        <p className="m-0 text-dim text-sm">{t(model ? 'building.modelNote' : 'building.note')}</p>
       </section>
     </div>
   );

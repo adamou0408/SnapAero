@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, claude/project-thread-veomuz]
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,23 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+  # WebGPU 解算器在軟體 GPU 上跑與 CPU 相同的案例；ubuntu-latest 已內建 Chrome
+  gpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @snapaero/sim-core test:gpu ${{ matrix.case }}
   ml:
     runs-on: ubuntu-latest
     timeout-minutes: 10

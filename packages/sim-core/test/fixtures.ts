@@ -1,5 +1,4 @@
-import type { Scene, VoxelGrid } from '@snapaero/schema';
-import { CpuUrbanBackend } from '../src/cpu/urban-backend';
+import type { FieldHandle, Scene, SolverBackend, VoxelGrid } from '@snapaero/schema';
 
 /** 寬 18 m、高 21 m、深 12 m 的方正大樓，正面朝 -x（迎風）。 */
 export function tower(): VoxelGrid {
@@ -24,23 +23,25 @@ export function urbanScene(over: Partial<Scene> = {}): Scene {
   };
 }
 
-export async function run(scene: Scene, steps: number) {
-  const b = new CpuUrbanBackend();
-  await b.init(scene);
-  b.step(steps);
+/** 執行到風吹過整個範圍 passes 次為止，再量測；CPU 與 GPU 用同一套。 */
+export async function measure(b: SolverBackend, scene: Scene, passes: number, batch: number) {
+  const { size, cellSize, secondsPerStep } = await b.init(scene);
+  const [nx, ny, nz] = size;
+  const total = Math.ceil((passes * Math.max(nx, nz) * cellSize) / scene.wind.speed / secondsPerStep);
+  let { stable } = await b.probe();
+  for (let done = 0; done < total && stable; done += batch) {
+    b.step(batch);
+    ({ stable } = await b.probe());
+  }
   const f = b.fields();
-  const [nx, ny, nz] = f.size;
-  const data = (h: typeof f.velocity) => {
+  const data = (h: FieldHandle) => {
     if (h.kind !== 'cpu') throw new Error('cpu only');
     return h.data;
   };
-  const at = (h: typeof f.velocity, x: number, y: number, z: number, c = 0) => {
-    const n = h.kind === 'cpu' ? h.components : 1;
-    const i = Math.floor((x - f.origin[0]) / f.cellSize);
-    const j = Math.floor((y - f.origin[1]) / f.cellSize);
-    const k = Math.floor((z - f.origin[2]) / f.cellSize);
+  const at = (h: FieldHandle, x: number, y: number, z: number, c = 0) => {
+    const [i, j, k] = [x, y, z].map((v, a) => Math.floor((v - f.origin[a]) / f.cellSize));
     if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) throw new Error('超出範圍');
-    return data(h)[n * (i + nx * (j + ny * k)) + c];
+    return data(h)[(h.kind === 'cpu' ? h.components : 1) * (i + nx * (j + ny * k)) + c];
   };
-  return { b, f, at, data };
+  return { f, data, at, stable, steps: total };
 }

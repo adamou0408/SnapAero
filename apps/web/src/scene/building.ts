@@ -1,19 +1,37 @@
 import { sunPosition } from '@snapaero/analysis';
-import { extrudeSilhouette } from '@snapaero/geometry';
+import { bounds, extrudeSilhouette, loadGlb, placeInWindFrame, voxelizeMesh } from '@snapaero/geometry';
 import { airViscosity, type Scene, type Silhouette } from '@snapaero/schema';
-import type { AppState } from '../state';
+import type { AppState, BuildingModel } from '../state';
 
-/** 正面照片拉出深度成為建築。正面朝 +z，面對建築時的右手邊是 +x。 */
-export function buildingScene(facade: Silhouette, b: AppState['building']): Scene {
-  const heightM = facadeHeight(facade);
+const material = { name: '外牆', albedo: 0.35 };
+
+function photoGrid(facade: Silhouette, depth: number) {
+  const voxelSize = Math.min(facadeHeight(facade) / 24, depth / 6);
+  return extrudeSilhouette(facade, { voxelSize, depth, material });
+}
+
+function modelGrid({ mesh }: BuildingModel, meters: number) {
+  // placeInWindFrame 讓模型正面朝 -x，再轉 90 度成為這裡的 +z
+  const placed = placeInWindFrame(mesh, { realSize: { axis: 'height', meters }, yawDeg: 90 });
+  const { min, max } = bounds(placed.positions, placed.indices);
+  const widest = Math.max(max[0] - min[0], max[2] - min[2]);
+  return voxelizeMesh(placed, { voxelSize: Math.max(meters / 32, widest / 96), material });
+}
+
+/** 讀取 GLB，並判斷檔案裡的尺寸能不能直接當成公尺。 */
+export async function readModel(file: File) {
+  const mesh = await loadGlb(new Uint8Array(await file.arrayBuffer()));
+  const { min, max } = bounds(mesh.positions, mesh.indices);
+  const tall = max[1] - min[1];
+  return { model: { name: file.name, mesh }, heightM: tall >= 3 && tall <= 300 ? Math.round(tall) : 20 };
+}
+
+/** 建築正面朝 +z，面對建築時的右手邊是 +x。照片會拉出深度，3D 模型直接使用。 */
+export function buildingScene(source: Silhouette | BuildingModel, b: AppState['building']): Scene {
   const sun = sunPosition(b.hour, b.season);
   return {
     kind: '3d-urban',
-    geometry: extrudeSilhouette(facade, {
-      voxelSize: Math.min(heightM / 24, b.depthM / 6),
-      depth: b.depthM,
-      material: { name: '外牆', albedo: 0.35 },
-    }),
+    geometry: 'mesh' in source ? modelGrid(source, b.modelHeightM) : photoGrid(source, b.depthM),
     // 0 = 由正面 (+z) 吹向建築，也就是往 -z
     wind: { speed: b.windMs, directionDeg: (270 + b.windFromDeg) % 360, profile: 'log-law' },
     air: { temperatureC: b.airC, kinematicViscosity: airViscosity(b.airC) },
