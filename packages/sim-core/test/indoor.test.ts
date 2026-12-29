@@ -50,12 +50,14 @@ const VOLUME = 3.8 * 2.4 * 3;
 
 test('對流通風量符合孔口公式', async () => {
   for (const speed of [1, 3]) {
-    const { m } = await run(room(['low', 'high'], { wind: { speed, directionDeg: 0, profile: 'uniform' } }), 90 / speed);
+    const { m } = await run(
+      room(['low', 'high'], { wind: { speed, directionDeg: 0, profile: 'uniform' } }),
+      90 / speed,
+    );
     const dp = 0.5 * speed ** 2 * (windPressure([1, 0], [-1, 0]) - windPressure([1, 0], [1, 0]));
     // 兩個相同開口串聯，各分到一半壓差；流量係數常用 0.6，正對的窗會因氣流直穿而略高
     const flow = ((m.airChangesPerHour ?? 0) * VOLUME) / 3600;
     const cd = flow / Math.sqrt(dp);
-    console.log(speed, flow, 'Cd', cd);
     expect(m.stable).toBe(true);
     expect(cd).toBeGreaterThan(0.55);
     expect(cd).toBeLessThan(0.75);
@@ -70,20 +72,26 @@ test('門窗全關時沒有換氣，空氣也不會自己動起來', async () =>
 
 test('沒有風時，單側開窗靠溫差換氣：涼空氣由下方進、熱空氣由上方出', async () => {
   const { m, f, v, t, solid } = await run(
-    room(['low'], { wind: { speed: 0.01, directionDeg: 0, profile: 'uniform' }, air: { temperatureC: 20, kinematicViscosity: 1.5e-5 } }, { start: 30, wall: 30 }),
+    room(
+      ['low'],
+      {
+        wind: { speed: 0.01, directionDeg: 0, profile: 'uniform' },
+        air: { temperatureC: 20, kinematicViscosity: 1.5e-5 },
+      },
+      { start: 30, wall: 30 },
+    ),
     60,
   );
   const [nx, ny] = f.size;
   const u = (j: number) => v[3 * (2 + nx * (j + ny * 16))];
-  console.log(m.airChangesPerHour, u(11), u(18));
   expect(u(11)).toBeGreaterThan(0.05);
   expect(u(18)).toBeLessThan(-0.05);
   const air = t.filter((_, i) => !solid[i]);
   expect(Math.min(...air)).toBeGreaterThan(19.9);
   expect(Math.max(...air)).toBeLessThan(30.1);
-  // 單側開窗的溫差換氣：Q = Cd·A/3·√(g·H·ΔT/T)，室內混合後的溫差介於起始值與零之間
+  // 單側開窗的溫差換氣：Q = Cd·A/3·√(g·H·ΔT/T)，Cd 約 0.6
   const flow = ((m.airChangesPerHour ?? 0) * VOLUME) / 3600;
-  const most = (0.6 / 3) * Math.sqrt((9.81 * 1 * 10) / 298);
-  expect(flow).toBeGreaterThan(0.3 * most);
-  expect(flow).toBeLessThan(1.3 * most);
+  const cd = flow / (Math.sqrt((9.81 * 1 * 10) / 298) / 3);
+  expect(cd).toBeGreaterThan(0.4);
+  expect(cd).toBeLessThan(0.75);
 }, 60_000);

@@ -3,8 +3,8 @@
 const G = 9.81,
   WALL_DRAG = 0.015,
   HEAT_COEF = 0.008,
-  /** 開口的額外壓損（Δp = K·ρu²）：窗框與氣流收縮，格子解析不到。校正到流量係數約 0.7。 */
-  VENT_LOSS = 1;
+  /** 開口的額外壓損（Δp = K·ρu²）：窗框與氣流收縮，格子解析不到。與時間步上限一起校正到流量係數約 0.65。 */
+  VENT_LOSS = 1.5;
 
 /** 市郊地表粗糙長度 (m)。 */
 export const ROUGHNESS = 0.5;
@@ -66,6 +66,8 @@ export class Flow3D {
   /** 各開口格流入室內的風速 (m/s) 與它的移動平均；用平均值算壓損，避免來回振盪。 */
   private readonly ventNow: Float32Array;
   private readonly ventMean: Float32Array;
+  /** 每個開口格與它內側那一格在壓力陣列中的位置。 */
+  private readonly ventCells: Int32Array;
   /** 每步最多移動幾格。 */
   private readonly courant: number;
   private surf: HeatContacts = { cell: new Int32Array(0), temp: new Float32Array(0) };
@@ -99,13 +101,22 @@ export class Flow3D {
     this.vents = c.vents ?? { cell: new Int32Array(0), pressure: new Float32Array(0) };
     this.ventNow = new Float32Array(this.vents.cell.length);
     this.ventMean = new Float32Array(this.vents.cell.length);
-    this.courant = c.vents ? 1 : 1.5;
+    this.courant = c.vents ? 2 : 1.5;
     this.T = new Float32Array(N).fill(c.startTemp ?? airTemp);
     this.T2 = new Float32Array(N).fill(airTemp);
     // 壓力陣列外圍多一圈，值固定為 0：頂面剛好等於大氣壓
     this.px = nx + 2;
     this.pz = (nx + 2) * (ny + 2);
     this.p = new Float32Array(this.pz * (nz + 2));
+    const fixed = new Set(this.vents.cell);
+    this.ventCells = Int32Array.from(
+      Array.from(this.vents.cell).flatMap((c) => {
+        const at = (q: number) =>
+          (q % nx) + 1 + this.px * ((Math.floor(q / nx) % ny) + 1) + this.pz * (Math.floor(q / (nx * ny)) + 1);
+        const inside = [c - 1, c + 1, c - nx * ny, c + nx * ny].find((q) => !solid[q] && !fixed.has(q));
+        return [at(c), at(inside ?? c)];
+      }),
+    );
     this.t = 0;
     this.setWind(c.wind);
     this.surf = c.surfaces;
@@ -248,21 +259,29 @@ export class Flow3D {
           iv = c + nx * k;
         div[list[a + 1]] = u[iu + 1] - u[iu] + v[iv + nx] - v[iv] + w[c + sz] - w[c];
       }
+    // 開口：流入量 n = n* + p開口 − p室內，且 p開口 = P − r·n。把壓損 r 併入聯立求解，再大也不會振盪
     const { cell, pressure } = this.vents;
-    for (let a = 0; a < cell.length; a++) {
-      const c = cell[a],
-        k = (c / sz) | 0,
-        j = ((c - k * sz) / nx) | 0,
-        n = this.ventMean[a];
-      p[c - k * sz - j * nx + 1 + px * (j + 1) + pz * (k + 1)] = ((pressure[a] - VENT_LOSS * n * Math.abs(n)) * this.dt) / this.dx;
-    }
+    const vents = cell.length;
+    if (vents) this.ventFlow(this.ventNow);
+    const ventAt = this.ventCells;
+    const relax = () => {
+      for (let a = 0; a < vents; a++) {
+        const r = (VENT_LOSS * Math.abs(this.ventMean[a]) * this.dt) / this.dx;
+        const n = this.ventNow[a] / (this.dx * this.dx);
+        const outside = (pressure[a] * this.dt) / this.dx;
+        p[ventAt[2 * a]] = (outside + r * (p[ventAt[2 * a + 1]] - n)) / (1 + r);
+      }
+    };
+    relax();
     const om = 1.75;
-    for (let it = 0; it < iters; it++)
+    for (let it = 0; it < iters; it++) {
       for (const list of [red, black])
         for (let a = 1; a < list.length; a += 2) {
           const q = list[a];
           p[q] += om * ((p[q - 1] + p[q + 1] + p[q - px] + p[q + px] + p[q - pz] + p[q + pz] - div[q]) * inv[q] - p[q]);
         }
+      if (vents) relax();
+    }
     for (let k = 0; k < nz; k++)
       for (let j = 0; j < ny; j++)
         for (let i = 0; i < nx; i++) {
@@ -427,7 +446,7 @@ export class Flow3D {
         this.ventMean[a] += 0.1 * (this.ventNow[a] / (dx * dx) - this.ventMean[a]);
     }
     this.bounds();
-    this.project(28);
+    this.project(this.vents.cell.length ? 14 : 28);
     this.t += dt;
   }
 
