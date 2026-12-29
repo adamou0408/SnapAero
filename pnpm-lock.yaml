@@ -225,6 +225,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@snapaero/analysis':
+        specifier: workspace:*
+        version: link:../../packages/analysis
       '@snapaero/capture':
         specifier: workspace:*
         version: link:../../packages/capture
@@ -274,6 +277,12 @@ importers:
       vite-plugin-pwa:
         specifier: ^2.0.0
         version: 2.0.0(supports-color@10.2.2)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))(workbox-build@7.4.1(supports-color@10.2.2))(workbox-window@7.4.1)
+
+  packages/analysis:
+    dependencies:
+      '@snapaero/schema':
+        specifier: workspace:*
+        version: link:../schema
 
   packages/capture:
     dependencies:

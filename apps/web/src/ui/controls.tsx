@@ -84,3 +84,12 @@ export function PrimaryButton(p: { onClick: () => void; children: ReactNode }) {
     </button>
   );
 }
+
+export function Figure(p: { name: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-dim text-sm">{p.name}</dt>
+      <dd className="m-0 font-semibold text-xl tabular-nums">{p.value}</dd>
+    </div>
+  );
+}
