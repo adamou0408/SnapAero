@@ -429,7 +429,7 @@ export class Flow3D {
 
   /** 殘餘散度（相對於 風速/格寬），用於檢查質量守恆。 */
   divergence() {
-    const { nx, ny, nz, u, v, w, solid } = this,
+    const { nx, ny, u, v, w, solid } = this,
       sz = nx * ny;
     let s = 0,
       m = 0;
