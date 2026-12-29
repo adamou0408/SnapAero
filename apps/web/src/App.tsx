@@ -10,6 +10,8 @@ import { SectionView } from './ui/SectionView';
 // 3D 引擎較大，切到建築模式才下載
 const BuildingView = lazy(() => import('./ui/BuildingView').then((m) => ({ default: m.BuildingView })));
 
+const IndoorView = lazy(() => import('./ui/IndoorView').then((m) => ({ default: m.IndoorView })));
+
 const modelUrl = import.meta.env.VITE_SEGMENTER_MODEL;
 const createSegmenter = () => new MediaPipeSegmenter(modelUrl ? new URL(modelUrl, document.baseURI).href : undefined);
 
@@ -41,6 +43,7 @@ export function App() {
           label="模式"
           value={mode}
           options={[
+            ['indoor', t('mode.indoor')],
             ['section', t('mode.section')],
             ['building', t('mode.building')],
           ]}
@@ -51,7 +54,7 @@ export function App() {
         <SectionView />
       ) : (
         <Suspense fallback={<div className="flex-1" />}>
-          <BuildingView />
+          {mode === 'indoor' ? <IndoorView /> : <BuildingView />}
         </Suspense>
       )}
     </div>

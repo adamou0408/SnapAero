@@ -1,3 +1,4 @@
+export * from './indoor';
 export * from './mesh';
 export * from './photo-location';
 export * from './silhouette';

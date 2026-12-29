@@ -1,4 +1,5 @@
 import type { Scene, SolverBackend } from '@snapaero/schema';
+import { CpuIndoorBackend } from './cpu/indoor-backend';
 import { CpuSectionBackend } from './cpu/section-backend';
 import { CpuUrbanBackend } from './cpu/urban-backend';
 import { GpuUrbanBackend } from './gpu/urban-backend';
@@ -12,5 +13,6 @@ export { sunlight } from './thermal';
  */
 export function createBackend(scene: Scene, options: { device?: GPUDevice; aspect?: number } = {}): SolverBackend {
   if (scene.kind === '2d-section') return new CpuSectionBackend(options);
+  if (scene.kind === '3d-indoor') return new CpuIndoorBackend();
   return options.device ? new GpuUrbanBackend(options.device) : new CpuUrbanBackend();
 }

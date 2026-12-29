@@ -2,7 +2,9 @@
 // 單位全部是公尺、秒、°C。x = 建築寬度方向，y = 向上，z = 朝向建築正面外側。
 const G = 9.81,
   WALL_DRAG = 0.015,
-  HEAT_COEF = 0.008;
+  HEAT_COEF = 0.008,
+  /** 開口的額外壓損（Δp = K·ρu²）：窗框與氣流收縮，格子解析不到。與時間步上限一起校正到流量係數約 0.65。 */
+  VENT_LOSS = 1.5;
 
 /** 市郊地表粗糙長度 (m)。 */
 export const ROUGHNESS = 0.5;
@@ -23,6 +25,12 @@ export interface HeatContacts {
   /** 緊鄰表面的空氣格。 */
   cell: Int32Array;
   temp: Float32Array;
+}
+
+/** 固定壓力的開口格，外側視為靜止的室外空氣。pressure 單位為 Pa ÷ 空氣密度。 */
+export interface Vents {
+  cell: Int32Array;
+  pressure: Float32Array;
 }
 
 export class Flow3D {
@@ -54,6 +62,14 @@ export class Flow3D {
   private Win = new Float32Array(0);
   private open = { x0: false, x1: false, z0: false, z1: false };
   private inflow = 0;
+  private readonly vents: Vents;
+  /** 各開口格流入室內的風速 (m/s) 與它的移動平均；用平均值算壓損，避免來回振盪。 */
+  private readonly ventNow: Float32Array;
+  private readonly ventMean: Float32Array;
+  /** 每個開口格與它內側那一格在壓力陣列中的位置。 */
+  private readonly ventCells: Int32Array;
+  /** 每步最多移動幾格。 */
+  private readonly courant: number;
   private surf: HeatContacts = { cell: new Int32Array(0), temp: new Float32Array(0) };
 
   constructor(c: {
@@ -63,6 +79,9 @@ export class Flow3D {
     wind: Wind;
     airTemp: number;
     surfaces: HeatContacts;
+    vents?: Vents;
+    /** 起始氣溫，預設等於 airTemp（外界氣溫）。 */
+    startTemp?: number;
   }) {
     const [nx, ny, nz] = c.size;
     const { dx, solid, airTemp } = c;
@@ -79,12 +98,25 @@ export class Flow3D {
     this.v2 = new Float32Array(this.v.length);
     this.w = new Float32Array(nx * ny * (nz + 1));
     this.w2 = new Float32Array(this.w.length);
-    this.T = new Float32Array(N).fill(airTemp);
+    this.vents = c.vents ?? { cell: new Int32Array(0), pressure: new Float32Array(0) };
+    this.ventNow = new Float32Array(this.vents.cell.length);
+    this.ventMean = new Float32Array(this.vents.cell.length);
+    this.courant = c.vents ? 2 : 1.5;
+    this.T = new Float32Array(N).fill(c.startTemp ?? airTemp);
     this.T2 = new Float32Array(N).fill(airTemp);
     // 壓力陣列外圍多一圈，值固定為 0：頂面剛好等於大氣壓
     this.px = nx + 2;
     this.pz = (nx + 2) * (ny + 2);
     this.p = new Float32Array(this.pz * (nz + 2));
+    const fixed = new Set(this.vents.cell);
+    this.ventCells = Int32Array.from(
+      Array.from(this.vents.cell).flatMap((c) => {
+        const at = (q: number) =>
+          (q % nx) + 1 + this.px * ((Math.floor(q / nx) % ny) + 1) + this.pz * (Math.floor(q / (nx * ny)) + 1);
+        const inside = [c - 1, c + 1, c - nx * ny, c + nx * ny].find((q) => !solid[q] && !fixed.has(q));
+        return [at(c), at(inside ?? c)];
+      }),
+    );
     this.t = 0;
     this.setWind(c.wind);
     this.surf = c.surfaces;
@@ -108,6 +140,7 @@ export class Flow3D {
     this.open = { x0: dirx < -eps, x1: dirx > eps, z0: dirz < -eps, z1: dirz > eps };
     this.inflow = 0;
     for (let j = 0; j < ny; j++) this.inflow += nz * Math.abs(this.Uin[j]) + nx * Math.abs(this.Win[j]);
+    const fixed = new Set(this.vents.cell);
     const red: number[] = [];
     const black: number[] = [];
     this.inv = new Float32Array(this.p.length);
@@ -115,7 +148,7 @@ export class Flow3D {
       for (let j = 0; j < ny; j++)
         for (let i = 0; i < nx; i++) {
           const c = i + nx * (j + ny * k);
-          if (solid[c]) continue;
+          if (solid[c] || fixed.has(c)) continue;
           let d = 0;
           d += i > 0 ? 1 - solid[c - 1] : 0;
           d += i < nx - 1 ? 1 - solid[c + 1] : 0;
@@ -205,6 +238,12 @@ export class Flow3D {
     for (const [f, q, s] of out) f[q] = f[q] * k + add * s;
   }
 
+  /** 壓力陣列的單位含 dt，時間步改變時要換算，上一步的解才能當起點。 */
+  private scalePressure(ratio: number) {
+    const { p } = this;
+    for (let q = 0; q < p.length; q++) p[q] *= ratio;
+  }
+
   private project(iters: number) {
     const { nx, ny, nz, u, v, w, p, px, pz, inv, div, red, black, solid } = this;
     const nu = nx + 1,
@@ -220,13 +259,29 @@ export class Flow3D {
           iv = c + nx * k;
         div[list[a + 1]] = u[iu + 1] - u[iu] + v[iv + nx] - v[iv] + w[c + sz] - w[c];
       }
+    // 開口：流入量 n = n* + p開口 − p室內，且 p開口 = P − r·n。把壓損 r 併入聯立求解，再大也不會振盪
+    const { cell, pressure } = this.vents;
+    const vents = cell.length;
+    if (vents) this.ventFlow(this.ventNow);
+    const ventAt = this.ventCells;
+    const relax = () => {
+      for (let a = 0; a < vents; a++) {
+        const r = (VENT_LOSS * Math.abs(this.ventMean[a]) * this.dt) / this.dx;
+        const n = this.ventNow[a] / (this.dx * this.dx);
+        const outside = (pressure[a] * this.dt) / this.dx;
+        p[ventAt[2 * a]] = (outside + r * (p[ventAt[2 * a + 1]] - n)) / (1 + r);
+      }
+    };
+    relax();
     const om = 1.75;
-    for (let it = 0; it < iters; it++)
+    for (let it = 0; it < iters; it++) {
       for (const list of [red, black])
         for (let a = 1; a < list.length; a += 2) {
           const q = list[a];
           p[q] += om * ((p[q - 1] + p[q + 1] + p[q - px] + p[q + px] + p[q - pz] + p[q + pz] - div[q]) * inv[q] - p[q]);
         }
+      if (vents) relax();
+    }
     for (let k = 0; k < nz; k++)
       for (let j = 0; j < ny; j++)
         for (let i = 0; i < nx; i++) {
@@ -239,6 +294,20 @@ export class Flow3D {
           if (k > 0 && !solid[c - sz]) w[c] -= pc - p[q - pz];
           if (j === ny - 1) v[i + nx * (j + 1 + nv * k)] += pc;
         }
+  }
+
+  /** 流進（正）與流出（負）開口的體積流率 (m³/s)，每個開口格一筆。 */
+  ventFlow(out: Float32Array) {
+    const { nx, ny, dx, u, v, w } = this,
+      sz = nx * ny;
+    this.vents.cell.forEach((c, a) => {
+      const k = (c / sz) | 0,
+        j = ((c - k * sz) / nx) | 0,
+        iu = c + j + ny * k,
+        iv = c + nx * k;
+      out[a] = (u[iu + 1] - u[iu] + v[iv + nx] - v[iv] + w[c + sz] - w[c]) * dx * dx;
+    });
+    return out;
   }
 
   maxSpeed() {
@@ -256,8 +325,10 @@ export class Flow3D {
       sz = nx * ny,
       nu = nx + 1,
       nv = ny + 1;
-    const dt = (this.dt = Math.min((1.5 * dx) / Math.max(this.maxSpeed(), 0.3), 4)),
+    const before = this.dt;
+    const dt = (this.dt = Math.min((this.courant * dx) / Math.max(this.maxSpeed(), 0.3), 4)),
       s = dt / dx;
+    if (this.vents.cell.length && before) this.scalePressure(dt / before);
     let { u, v, w, u2, v2, w2, T, T2 } = this;
 
     // 溫度：半拉格朗日傳輸；從外面吹進來的空氣是氣溫
@@ -290,6 +361,7 @@ export class Flow3D {
     }
 
     this.mixHeat(T2, dt);
+    for (const c of this.vents.cell) T2[c] = airTemp;
 
     // 速度傳輸
     for (let k = 0; k < nz; k++)
@@ -368,8 +440,13 @@ export class Flow3D {
       w[c] *= d;
       w[c + sz] *= d;
     }
+    if (this.vents.cell.length) {
+      this.ventFlow(this.ventNow);
+      for (let a = 0; a < this.ventMean.length; a++)
+        this.ventMean[a] += 0.1 * (this.ventNow[a] / (dx * dx) - this.ventMean[a]);
+    }
     this.bounds();
-    this.project(28);
+    this.project(this.vents.cell.length ? 14 : 28);
     this.t += dt;
   }
 

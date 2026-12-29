@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => ({
       VitePWA({
         registerType: 'autoUpdate',
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg}'],
+          globPatterns: ['**/*.{js,css,html,svg,glb}'],
           // 去背用的 wasm 有 11 MB：第一次用到才下載並快取
           runtimeCaching: [
             {

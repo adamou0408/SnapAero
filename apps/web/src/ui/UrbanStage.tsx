@@ -1,7 +1,6 @@
 import type { FieldFrame, RawMetrics, Silhouette } from '@snapaero/schema';
 import { airDensity } from '@snapaero/schema';
-import { type Legend, Stage, UrbanView, WebGPUUnavailableError } from '@snapaero/viz';
-import i18n from 'i18next';
+import { type Legend, UrbanView } from '@snapaero/viz';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SRGBColorSpace, Texture } from 'three/webgpu';
@@ -9,6 +8,8 @@ import { buildingScene, facadeRect } from '../scene/building';
 import { loadImage } from '../scene/samples';
 import { SimSession } from '../sim/session';
 import type { AppState, BuildingModel } from '../state';
+import { LegendBar } from './LegendBar';
+import { useStage } from './useStage';
 
 const MODE = { temperature: 'temperature', speed: 'wind', surface: 'surface' } as const;
 
@@ -25,39 +26,10 @@ export function UrbanStage(p: {
   report.current = p;
   const view = useRef<UrbanView | null>(null);
   const viewed = useRef<unknown>(null);
-  const [stage, setStage] = useState<Stage | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const [unsupported, setUnsupported] = useState(false);
+  const { stage, unsupported } = useStage(canvas, p.onError);
   const [legend, setLegend] = useState<Legend | null>(null);
   const { layer, ...physics } = p.settings;
   const key = JSON.stringify(physics);
-
-  useEffect(() => {
-    let alive = true;
-    let made: Stage | null = null;
-    Stage.create(canvas.current!).then(
-      (s) => {
-        if (!alive) return s.dispose();
-        made = s;
-        // 手機切到背景或 GPU 重置後畫布會失效，重建一次；連續失敗就交給使用者重開
-        const lost = s.renderer.onDeviceLost.bind(s.renderer);
-        s.renderer.onDeviceLost = (info) => {
-          lost(info);
-          if (!alive) return;
-          if (attempt < 3) setAttempt(attempt + 1);
-          else report.current.onError(i18n.t('building.lost'));
-        };
-        setStage(s);
-      },
-      (e) => (e instanceof WebGPUUnavailableError ? setUnsupported(true) : report.current.onError(String(e))),
-    );
-    return () => {
-      alive = false;
-      view.current = null;
-      setStage(null);
-      made?.dispose();
-    };
-  }, [attempt]);
 
   useEffect(() => {
     const scene = buildingScene(p.source, { ...(JSON.parse(key) as typeof physics), layer: 'temperature' });
@@ -151,20 +123,7 @@ export function UrbanStage(p: {
       {unsupported && (
         <p className="absolute inset-0 m-0 grid place-content-center px-8 text-center">{t('building.unsupported')}</p>
       )}
-      {legend && (
-        <div className="pointer-events-none absolute right-4 bottom-3 left-4 text-sm drop-shadow-[0_1px_3px_#000]">
-          <div className="h-2 rounded-full" style={{ background: legend.css }} />
-          <div className="mt-1 flex justify-between tabular-nums">
-            <span>
-              {legend.range[0]} {legend.unit}
-            </span>
-            <span>{legend.label}</span>
-            <span>
-              {legend.range[1]} {legend.unit}
-            </span>
-          </div>
-        </div>
-      )}
+      {legend && <LegendBar legend={legend} />}
     </div>
   );
 }
