@@ -242,7 +242,7 @@ export class Tunnel2D {
       n = 0;
     for (let y = box.y0; y <= box.y1; y++)
       for (let x = box.x1 + 1; x <= xe; x++) {
-        s += 1 - ux[x + y * nx] / U0;
+        s += Math.min(1, Math.max(0, 1 - ux[x + y * nx] / U0)); // 倒流也算全失
         n++;
       }
     return n ? Math.max(0, s / n) : 0;
