@@ -1,6 +1,6 @@
 # SnapAero 架構
 
-狀態：第 1 版，2026-12-29。這份文件是技術棧、模組邊界與模組間介面的唯一依據。要改介面，先改這份文件與 `packages/schema`，再改實作。
+狀態：第 2 版，2026-12-29（加入室內模式）。這份文件是技術棧、模組邊界與模組間介面的唯一依據。要改介面，先改這份文件與 `packages/schema`，再改實作。
 
 ## 1. 產品範圍
 
@@ -11,6 +11,9 @@ SnapAero 讓使用者用手機拍一張照片，就能看到空氣怎麼流過�
 | 側面風洞（2D） | 物體側面照片，例如車子加車頂箱 | 流線、尾流、阻力指標、A/B 比較 | 手機瀏覽器，即時 |
 | 物體 3D | 一張照片轉成 3D 模型，或上傳 GLB | 3D 流場、阻力與升力 | 雲端產生模型，手機或雲端運算 |
 | 建築 3D（含氣溫） | 建築照片，或照片的 GPS 位置周邊街區 | 3D 建築、風場、氣溫分佈、行人風舒適度 | 雲端取得建築資料，手機粗解析度，雲端高解析度 |
+| 室內 3D（含氣溫） | 住家的 3D 模型（cad2render 匯出的 GLB），含天花板與窗戶 | 室內氣流、通風量、室溫分佈 | 手機瀏覽器，10 公分格點 |
+
+室內模式是 App 的預設分頁（AdamOu，2026-12-29 要求看家裡面的空氣流動）。
 
 不做的事：這不是工程認證用的 CFD。所有數字都標示為示意指標，並在介面上說明限制。
 
@@ -100,6 +103,8 @@ GPS / 地址 ──services/ml──▶ VoxelGrid ─┘                        
 
 - `Scene.thermal` 有 `sunAzimuthDeg` 與 `sunFactor`，`groundTempC` 可省略。省略時由 `sim-core` 依日照、陰影與反照率估計表面溫度。
 - `Scene.movingGround` 供 2D 車輛情境使用。
+- `Scene.kind` 多了 `'3d-indoor'`，此時 `Scene.indoor` 必填：`vents`（開著的對外開口與朝外方向）、`glazing`（對外玻璃，日照由此進入）、`startTempC`、`wallTempC`。室內情境的 `wind` 是窗外的風，`air.temperatureC` 是室外氣溫，開口處的驅動力是風壓加室內外溫差。
+- 室內幾何同樣是 `VoxelGrid`，由 `geometry` 的 `loadIndoor` 從住家 GLB 產生，並一併找出開口與玻璃。
 - `FieldFrame` 有 `origin`，以及可省略的 `surface`（面中心、法向、表面溫度），供 `viz` 為牆面上色。
 - `Material`、`AssetRef` 與陣列索引順序依 `packages/schema` 的定義。
 
@@ -185,9 +190,9 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 | 模組 | 負責 | 不負責 |
 | --- | --- | --- |
 | capture | 相機、去背、四角校正、比例校正，輸出 `Silhouette` | 任何物理 |
-| geometry | 遮罩清理、GLB 體素化、把 `Silhouette` 擠成薄 3D | 取得城市資料 |
+| geometry | 遮罩清理、GLB 體素化、把 `Silhouette` 擠成薄 3D、讀入住家模型並辨識窗戶開口 | 取得城市資料 |
 | sim-core | 把 `Scene` 算成 `FieldFrame`，數值穩定、物理驗證 | 畫圖、指標解讀 |
-| viz | 把 `FieldFrame` 畫出來：流線、粒子、渦度、氣溫色階、建築場景、標註 | 運算 |
+| viz | 把 `FieldFrame` 畫出來：流線、粒子、渦度、氣溫色階、建築場景、室內剖視、標註 | 運算 |
 | analysis | 由 `FieldFrame` 與讀回值算出 `Metrics`，A/B 比較，報告卡 | 畫流場 |
 | apps/web | 流程：拍照、校正、模擬、比較、分享 | 演算法 |
 | apps/api | 上傳、工作佇列、進度、權限、用量限制 | ML 推論 |
@@ -203,6 +208,7 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 | 2D CPU | D2Q9，cumulant 碰撞 | 測試基準，也是沒有 WebGPU 的手機上的備援 |
 | 2D WebGPU | D2Q9 | 預設 |
 | 3D CPU | 壓力投影法加浮力 | 過渡用，讓 App 先能運作，之後作為交叉檢查 |
+| 室內 CPU | 壓力投影法，10 公分格點，開口處施加風壓與溫差 | 室內模式目前唯一的後端 |
 | 3D WebGPU | 流場加有限體積法的溫度傳輸（van Leer 限制器），紊流與熱混合用渦黏模型 | 目標後端 |
 
 後端之間不要求逐格相同，但每個後端都要各自通過同一組已知案例，誤差在容許範圍內：
@@ -212,6 +218,9 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 - 方腔頂蓋驅動流
 - 浮力熱羽流或受熱街谷，與已發表的實驗或數值資料比較（3D 後端使用渦黏模型，沒有可設定的 Rayleigh 數，所以不用 Rayleigh–Bénard 起始條件）
 - 質量守恆與長時間穩定性
+- 室內：單一開口與對向開口的通風量，與孔口方程式比較
+- 室內：單側開口的溫差通風（煙囪效應），與理論流量比較
+- 室內：所有開口的進出流量總和為零
 
 這些案例要在 CI 自動執行。GPU 後端用 Playwright 加軟體 WebGPU 跑同一組案例，通過之前不能設為預設後端，只能當實驗選項。數值方法是 `sim-core` 的內部決定，只要 `SolverBackend` 介面與驗證案例不變，更換方法不需要改這份文件以外的任何模組。
 
@@ -223,8 +232,9 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 
 待決定：
 
-1. Three.js 與解算器共用 GPUDevice 的做法，由視覺化討論串先做小型驗證，不可行時改為每幀複製貼圖。
-2. 第二階段開始時：雲端 GPU 平台、TRELLIS.2 實際需要的顯示記憶體與單次成本、雲端解算器要以 XLB 為基礎還是自寫。
+1. 室內模式的 WebGPU 後端。目前只有 CPU 版，格點多的住家會變慢。建築 3D 的 WebGPU 後端已在 CI 通過驗證，室內版可以沿用。要不要做，等 CPU 版在真實 iPhone 上試過速度後再決定。
+2. Three.js 與解算器共用 GPUDevice 的做法，由視覺化討論串先做小型驗證，不可行時改為每幀複製貼圖。
+3. 第二階段開始時：雲端 GPU 平台、TRELLIS.2 實際需要的顯示記憶體與單次成本、雲端解算器要以 XLB 為基礎還是自寫。
 
 ## 10. 可以平行開工的部分
 
