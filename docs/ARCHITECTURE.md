@@ -197,14 +197,14 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 
 ## 9. 分期與待決定事項
 
-第一階段：側面風洞可在 iPhone 上完整使用，加上手機端粗解析度的建築 3D 與氣溫。第二階段：照片轉 3D、真實街區、雲端高解析度運算。
+第一階段：側面風洞可在 iPhone 上完整使用，加上手機端粗解析度的建築 3D 與氣溫。真實街區的建築資料（city-voxels）只需要一般 CPU，不需要 GPU，所以也在第一階段。第二階段：照片轉 3D、雲端高解析度運算。
+
+已決定（AdamOu，2026-12-29）：第一階段不使用雲端 GPU。照片轉 3D（`image-to-3d`）與雲端高解析度運算（`solve-3d`）延後到第二階段，屆時再選平台。第一階段要看 3D 物體，可以上傳 GLB。
 
 待決定：
 
-1. 雲端 GPU 平台。建議 Modal，按秒計費、沒工作時不花錢。這會產生費用，需要帳號擁有者決定並提供金鑰。
-2. TRELLIS.2 實際需要的顯示記憶體與單次成本，由負責照片轉 3D 的討論串實測。
-3. Three.js 與解算器共用 GPUDevice 的做法，由視覺化討論串先做小型驗證，不可行時改為每幀複製貼圖。
-4. 雲端解算器要以 XLB 為基礎還是自寫，第二階段開始時再定。
+1. Three.js 與解算器共用 GPUDevice 的做法，由視覺化討論串先做小型驗證，不可行時改為每幀複製貼圖。
+2. 第二階段開始時：雲端 GPU 平台、TRELLIS.2 實際需要的顯示記憶體與單次成本、雲端解算器要以 XLB 為基礎還是自寫。
 
 ## 10. 可以平行開工的部分
 
@@ -216,5 +216,6 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 | 拍照與去背 | `capture` | `Silhouette` 型別 |
 | 視覺化 | `viz`，先用假資料與錄製的流場開發 | `FieldFrame` 型別 |
 | 建築與城市幾何 | `geometry` 體素化、`services/ml` 的 city-voxels | `VoxelGrid` 型別 |
-| 雲端管線與照片轉 3D | `apps/api`、`services/ml` 的 image-to-3d | 工作 API、雲端 GPU 帳號 |
+| 雲端 API | `apps/api`：上傳、工作佇列，供 city-voxels 使用 | 工作 API |
+| 照片轉 3D（第二階段，暫不開工） | `services/ml` 的 image-to-3d | 雲端 GPU 帳號 |
 | App 介面與整合 | `apps/web`、`ui`、`analysis` | 其他模組的型別，實作可晚到 |
