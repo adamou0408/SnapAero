@@ -42,7 +42,7 @@ SnapAero 讓使用者用手機拍一張照片，就能看到空氣怎麼流過�
 | 前端 | React 19、Vite、PWA | iPhone 用網址就能開，可加到主畫面，不必上架 |
 | 路由與狀態 | TanStack Router、Zustand、TanStack Query | 型別安全，模擬狀態不經過 React 重繪 |
 | 介面 | Tailwind CSS v4、Radix UI、i18next（預設繁體中文） | |
-| GPU 運算 | WebGPU 運算著色器（WGSL） | iOS 26 起 Safari 預設支援，全球約 87% 瀏覽器支援。不支援的裝置顯示相容性說明，不做第二套 WebGL 解算器 |
+| GPU 運算 | WebGPU 運算著色器（WGSL） | iOS 26 起 Safari 預設支援，全球約 87% 瀏覽器支援。不支援的裝置 2D 改用 CPU 後端，3D 顯示相容性說明。不做 WebGL 解算器 |
 | 3D 繪圖 | Three.js 的 WebGPURenderer 加 React Three Fiber | 與解算器共用同一個 GPUDevice，流場直接當貼圖取樣，不讀回 CPU |
 | 數值方法 | 格子波茲曼法（LBM）：2D 用 D2Q9，3D 用 D3Q19，溫度用第二組分佈函數加 Boussinesq 浮力 | 適合 GPU、不需網格、可直接吃體素 |
 | 手機端去背 | MediaPipe Interactive Segmenter | 點一下選物體，離線可用 |
@@ -92,7 +92,14 @@ GPS / 地址 ──services/ml──▶ VoxelGrid ─┘                        
 
 ## 6. 核心契約
 
-邊界上一律用 SI 單位（公尺、秒、公尺每秒、攝氏度）。格子單位只存在於 `sim-core` 內部，換算函式放在 `schema/units`。座標：x 為順風方向，y 向上，z 為側向。
+邊界上一律用 SI 單位（公尺、秒、公尺每秒、攝氏度）。格子單位只存在於 `sim-core` 內部，換算函式放在 `schema/units`。座標：y 向上，格點固定不隨風轉。`wind.directionDeg` 是空氣前進的方向，0 度為 +x，往 +z 方向轉為正，所以只有 0 度時 x 才是順風方向。
+
+下面的型別是概要。欄位的完整定義以 `packages/schema` 為準，已比這裡多出的部分：
+
+- `Scene.thermal` 有 `sunAzimuthDeg` 與 `sunFactor`，`groundTempC` 可省略。省略時由 `sim-core` 依日照、陰影與反照率估計表面溫度。
+- `Scene.movingGround` 供 2D 車輛情境使用。
+- `FieldFrame` 有 `origin`，以及可省略的 `surface`（面中心、法向、表面溫度），供 `viz` 為牆面上色。
+- `Material`、`AssetRef` 與陣列索引順序依 `packages/schema` 的定義。
 
 ```ts
 // 幾何：capture 與 geometry 的輸出
@@ -187,7 +194,16 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 
 ## 8. 物理驗證
 
-`sim-core` 的每個版本都要通過同一組已知案例，TS 參考實作與 WGSL 實作的結果要在容許誤差內一致：
+`sim-core` 可以有多個後端，都實作 `SolverBackend`：
+
+| 後端 | 方法 | 用途 |
+| --- | --- | --- |
+| 2D CPU | D2Q9，cumulant 碰撞 | 測試基準，也是沒有 WebGPU 的手機上的備援 |
+| 2D WebGPU | D2Q9 | 預設 |
+| 3D CPU | 壓力投影法加浮力 | 過渡用，讓 App 先能運作，之後作為交叉檢查 |
+| 3D WebGPU | D3Q19 加溫度分佈 | 目標後端 |
+
+後端之間不要求逐格相同，但每個後端都要各自通過同一組已知案例，誤差在容許範圍內：
 
 - 平板間層流（Poiseuille）的速度剖面
 - 圓柱繞流的阻力係數與渦街頻率
