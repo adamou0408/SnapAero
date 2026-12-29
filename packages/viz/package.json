@@ -1,0 +1,29 @@
+{
+  "name": "@snapaero/viz",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "vite dev --host",
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "record": "node scripts/record.mjs car-a & node scripts/record.mjs car-b & node scripts/record.mjs city & wait",
+    "shots": "node scripts/shots.mjs"
+  },
+  "dependencies": {
+    "@snapaero/schema": "workspace:*"
+  },
+  "peerDependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@snapaero/sim-core": "workspace:*",
+    "@types/three": "^0.188.0",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  }
+}
