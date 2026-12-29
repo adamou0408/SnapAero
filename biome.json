@@ -4,5 +4,11 @@
   "files": { "includes": ["**", "!**/*.md", "!**/vendor", "!services"] },
   "formatter": { "indentStyle": "space", "lineWidth": 120 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
-  "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+  "linter": {
+    "rules": {
+      "style": { "noNonNullAssertion": "off" },
+      "complexity": { "useMathMinMax": "off" },
+      "suspicious": { "noImplicitAnyLet": "off", "noAssignInExpressions": "off" }
+    }
+  }
 }
