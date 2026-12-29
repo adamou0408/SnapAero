@@ -1,4 +1,4 @@
-import type { VoxelGrid } from './contracts.ts';
+import { VoxelGrid } from '@snapaero/schema';
 
 /**
  * .svox: how services/ml sends a VoxelGrid. The whole file is gzip. Inside:
@@ -10,9 +10,11 @@ export interface VoxelFile {
   /** Credits that must be shown with the model. */
   attribution: string[];
   stats: Record<string, number>;
+  /** The photographed building, when one was found. heightGuessed must be shown to the person. */
+  focus: { name: string | null; heightM: number; heightGuessed: boolean } | null;
+  /** Codes such as 'no-buildings' or 'land-cover-unavailable'. */
+  warnings: string[];
 }
-
-const MAX_CELLS = 64_000_000;
 
 export async function decodeSvox(file: Uint8Array): Promise<VoxelFile> {
   const stream = new Blob([file as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -24,10 +26,7 @@ export async function decodeSvox(file: Uint8Array): Promise<VoxelFile> {
   const header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + length)));
   if (header.version !== 1) throw new Error(`Unsupported SVOX version ${header.version}.`);
   const occupancy = bytes.slice(8 + length);
-  const [nx, ny, nz] = header.size;
-  if (nx * ny * nz !== occupancy.length || occupancy.length > MAX_CELLS) {
-    throw new Error('The SVOX file is damaged: its size does not match its header.');
-  }
-  const { size, voxelSize, origin, materials, geo, attribution, stats } = header;
-  return { grid: { occupancy, size, voxelSize, origin, materials, geo }, attribution, stats };
+  const { size, voxelSize, origin, materials, geo, attribution, stats, focus, warnings } = header;
+  const grid = VoxelGrid.parse({ occupancy, size, voxelSize, origin, materials, geo });
+  return { grid, attribution, stats, focus, warnings };
 }

@@ -14,7 +14,10 @@ export interface PhotoLocation {
  */
 export async function readPhotoLocation(photo: Uint8Array | Blob): Promise<PhotoLocation | null> {
   const tags = await exifr
-    .parse(photo, { gps: true, pick: ['GPSLatitude', 'GPSLatitudeRef', 'GPSLongitude', 'GPSLongitudeRef', 'GPSImgDirection'] })
+    .parse(photo, {
+      gps: true,
+      pick: ['GPSLatitude', 'GPSLatitudeRef', 'GPSLongitude', 'GPSLongitudeRef', 'GPSImgDirection'],
+    })
     .catch(() => undefined);
   if (!Number.isFinite(tags?.latitude) || !Number.isFinite(tags?.longitude)) return null;
   const heading = tags.GPSImgDirection;

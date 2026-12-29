@@ -1,6 +1,7 @@
+import type { VoxelGrid } from '@snapaero/schema';
 import { describe, expect, it } from 'vitest';
-import { loadGlb, placeInWindFrame, type TriangleMesh, type VoxelGrid, voxelizeMesh } from '../src/index.ts';
-import { box, merge, sphere, toGlb } from './shapes.ts';
+import { loadGlb, placeInWindFrame, type TriangleMesh, voxelizeMesh } from '../src';
+import { box, merge, sphere, toGlb } from './shapes';
 
 const volume = (g: VoxelGrid) => g.occupancy.reduce((n, v) => n + (v ? 1 : 0), 0) * g.voxelSize ** 3;
 const at = (g: VoxelGrid, x: number, y: number, z: number) => {

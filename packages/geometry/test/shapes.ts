@@ -1,5 +1,5 @@
 import { Document, WebIO } from '@gltf-transform/core';
-import type { TriangleMesh } from '../src/index.ts';
+import type { TriangleMesh } from '../src';
 
 type V3 = [number, number, number];
 
@@ -58,10 +58,7 @@ export function merge(...meshes: TriangleMesh[]): TriangleMesh {
   return { positions: Float64Array.from(positions), indices: Uint32Array.from(indices) };
 }
 
-export async function toGlb(
-  mesh: TriangleMesh,
-  node: { translation?: V3; scale?: V3 } = {},
-): Promise<Uint8Array> {
+export async function toGlb(mesh: TriangleMesh, node: { translation?: V3; scale?: V3 } = {}): Promise<Uint8Array> {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const prim = doc

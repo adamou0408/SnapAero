@@ -19,9 +19,7 @@ const TRIANGLE_FAN = 6;
 /** Reads every triangle of the default scene, with node transforms applied. */
 export async function loadGlb(bytes: Uint8Array): Promise<TriangleMesh> {
   await MeshoptDecoder.ready;
-  const io = new WebIO()
-    .registerExtensions(ALL_EXTENSIONS)
-    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  const io = new WebIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 
   const json = await io.binaryToJSON(bytes).catch((cause) => {
     throw new UnsupportedModelError('The file is not a valid GLB.', { cause });
@@ -46,10 +44,7 @@ function appendNode(node: Node, positions: number[], indices: number[]): void {
   const m = node.getWorldMatrix();
   // A mirrored node reverses winding, so swap two corners to keep normals outward.
   const mirrored =
-    m[0] * (m[5] * m[10] - m[6] * m[9]) -
-      m[4] * (m[1] * m[10] - m[2] * m[9]) +
-      m[8] * (m[1] * m[6] - m[2] * m[5]) <
-    0;
+    m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0;
 
   for (const prim of mesh.listPrimitives()) {
     const pos = prim.getAttribute('POSITION');
@@ -66,8 +61,7 @@ function appendNode(node: Node, positions: number[], indices: number[]): void {
     const index = prim.getIndices();
     const count = index ? index.getCount() : pos.getCount();
     const at = (i: number) => base + (index ? index.getScalar(i) : i);
-    const push = (a: number, b: number, c: number) =>
-      mirrored ? indices.push(a, c, b) : indices.push(a, b, c);
+    const push = (a: number, b: number, c: number) => (mirrored ? indices.push(a, c, b) : indices.push(a, b, c));
 
     if (mode === TRIANGLES) {
       for (let i = 0; i + 2 < count; i += 3) push(at(i), at(i + 1), at(i + 2));

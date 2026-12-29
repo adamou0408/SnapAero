@@ -1,5 +1,6 @@
+import type { Silhouette } from '@snapaero/schema';
 import { describe, expect, it } from 'vitest';
-import { cleanSilhouette, extrudeSilhouette, type Silhouette } from '../src/index.ts';
+import { cleanSilhouette, extrudeSilhouette } from '../src';
 
 function draw(width: number, height: number, solid: (x: number, y: number) => boolean): Silhouette {
   const mask = new Uint8Array(width * height);

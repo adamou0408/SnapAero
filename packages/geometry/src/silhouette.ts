@@ -1,5 +1,5 @@
-import type { Material, Silhouette, VoxelGrid } from './contracts.ts';
-import { DEFAULT_OBJECT_MATERIAL } from './voxelize.ts';
+import type { Material, Silhouette, VoxelGrid } from '@snapaero/schema';
+import { DEFAULT_OBJECT_MATERIAL } from './voxelize';
 
 /**
  * Removes specks and fills pinholes left by background removal.
@@ -95,9 +95,7 @@ export function extrudeSilhouette(
     const fx = cx - ix;
     const fy = cy - iy;
     const i = iy * W + ix;
-    return (
-      (sum[i] * (1 - fx) + sum[i + 1] * fx) * (1 - fy) + (sum[i + W] * (1 - fx) + sum[i + W + 1] * fx) * fy
-    );
+    return (sum[i] * (1 - fx) + sum[i + 1] * fx) * (1 - fy) + (sum[i + W] * (1 - fx) + sum[i + W + 1] * fx) * fy;
   };
 
   const occupancy = new Uint8Array(nx * ny * nz);

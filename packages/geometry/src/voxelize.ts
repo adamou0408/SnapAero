@@ -1,5 +1,5 @@
-import type { Material, VoxelGrid } from './contracts.ts';
-import { bounds, type TriangleMesh } from './mesh.ts';
+import type { Material, VoxelGrid } from '@snapaero/schema';
+import { bounds, type TriangleMesh } from './mesh';
 
 export interface VoxelizeOptions {
   /** Metres. */

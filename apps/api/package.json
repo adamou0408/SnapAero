@@ -1,0 +1,22 @@
+{
+  "name": "@snapaero/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "types": "wrangler types",
+    "typecheck": "wrangler types && tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@snapaero/schema": "workspace:*",
+    "hono": "^5.0.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/node": "^26.6.12",
+    "wrangler": "^4.177.0"
+  }
+}

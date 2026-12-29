@@ -6,7 +6,6 @@ dependencies = [
   "fastapi>=0.115",
   "numpy>=2",
   "pyarrow>=18",
-  "pyproj>=3.7",
   "rasterio>=1.4",
   "shapely>=2",
   "uvicorn>=0.32",
@@ -17,7 +16,7 @@ dependencies = [
 surface = ["voxcity>=1.9,<2"]
 
 [dependency-groups]
-dev = ["httpx>=0.27", "pytest>=8", "ruff>=0.8"]
+dev = ["httpx>=0.27", "pyproj>=3.7", "pytest>=8", "ruff>=0.8"]
 
 [build-system]
 requires = ["hatchling"]

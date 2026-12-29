@@ -2937,7 +2937,6 @@ dependencies = [
     { name = "fastapi" },
     { name = "numpy" },
     { name = "pyarrow" },
-    { name = "pyproj" },
     { name = "rasterio" },
     { name = "shapely" },
     { name = "uvicorn" },
@@ -2951,6 +2950,7 @@ surface = [
 [package.dev-dependencies]
 dev = [
     { name = "httpx" },
+    { name = "pyproj" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -2960,7 +2960,6 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "numpy", specifier = ">=2" },
     { name = "pyarrow", specifier = ">=18" },
-    { name = "pyproj", specifier = ">=3.7" },
     { name = "rasterio", specifier = ">=1.4" },
     { name = "shapely", specifier = ">=2" },
     { name = "uvicorn", specifier = ">=0.32" },
@@ -2971,6 +2970,7 @@ provides-extras = ["surface"]
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx", specifier = ">=0.27" },
+    { name = "pyproj", specifier = ">=3.7" },
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.8" },
 ]

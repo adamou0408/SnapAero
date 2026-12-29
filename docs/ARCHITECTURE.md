@@ -169,7 +169,7 @@ GET  /v1/jobs/:id/events        進度串流（SSE）
 type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 ```
 
-`image-to-3d` 回傳 GLB，由 `geometry` 在手機端體素化。`city-voxels` 輸入經緯度與範圍，直接回傳 `VoxelGrid`。`solve-3d` 輸入 `Scene`，回傳一系列 CPU 版的 `FieldFrame`。
+`image-to-3d` 回傳 GLB，由 `geometry` 在手機端體素化。`city-voxels` 輸入經緯度與範圍（`CityVoxelsInput`），回傳 `.svox` 檔，用 `geometry` 的 `decodeSvox()` 解成 `VoxelGrid`，檔內另附必須顯示的資料出處、目標建築與高度推估比例。`solve-3d` 輸入 `Scene`，回傳一系列 CPU 版的 `FieldFrame`。
 
 ## 7. 各模組責任
 
