@@ -12,5 +12,6 @@
   },
   "dependencies": {
     "@snapaero/schema": "workspace:*"
-  }
+  },
+  "license": "Apache-2.0"
 }
