@@ -233,7 +233,6 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 待決定：
 
 1. 室內模式的 WebGPU 後端。目前只有 CPU 版，格點多的住家會變慢。它與建築 3D 的 WebGPU 後端共用大部分程式，應在後者通過驗證後再做。
-
 2. Three.js 與解算器共用 GPUDevice 的做法，由視覺化討論串先做小型驗證，不可行時改為每幀複製貼圖。
 3. 第二階段開始時：雲端 GPU 平台、TRELLIS.2 實際需要的顯示記憶體與單次成本、雲端解算器要以 XLB 為基礎還是自寫。
 
