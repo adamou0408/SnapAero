@@ -12,3 +12,7 @@ Third-party work this project builds on or learned from:
 No code from FluidX3D, Aervexel or Hunyuan3D-2 is used in this project.
 The lattice Boltzmann and thermal convection methods are implemented from
 published literature.
+
+Sample home
+apps/web/public/samples/two-bedroom.glb is the fictional demo home of cad2render
+(https://github.com/adamou0408/cad2render), written by its GLB export.

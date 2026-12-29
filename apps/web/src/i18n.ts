@@ -2,7 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 const zh = {
-  mode: { section: '側面風洞', building: '建築 3D' },
+  mode: { indoor: '室內', section: '側面風洞', building: '建築外' },
   photo: { take: '拍照或選照片', again: '換一張照片', sample: '目前是示範圖' },
   section: {
     speed: '風速',
@@ -51,6 +51,22 @@ const zh = {
     modelHeight: '建築高度',
     modelNote: '高度由你設定，表面溫度由日照與陰影估算。這是示意計算，不能用於工程設計。',
     note: '深度是你設定的，表面溫度由日照與陰影估算。這是示意計算，不能用於工程設計。',
+  },
+  indoor: {
+    whole: '全屋',
+    elapsed: '開窗後 {{m}} 分 {{s}} 秒',
+    changes: '換氣',
+    perHour: '{{n}} 次/時',
+    hottest: '最熱',
+    stillest: '最不通風',
+    openings: '門窗',
+    wind: '窗外風速',
+    from: { '0': '北', '90': '東', '180': '南', '270': '西' },
+    outside: '室外氣溫',
+    inside: '開窗前室內氣溫',
+    upload: '開啟我的房子（cad2render 匯出檔）',
+    badModel: '這個檔案不是 cad2render 匯出的室內 3D 檔，請從 cad2render 重新匯出。',
+    note: '假設房子上北下南，窗外沒有其他建築擋風，也還沒有計算冷氣與電器的熱。這是示意計算，不能用於工程設計。',
   },
   error: '模擬停止了：{{message}}',
 };

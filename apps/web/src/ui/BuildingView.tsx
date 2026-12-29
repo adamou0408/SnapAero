@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { readModel } from '../scene/building';
 import { sampleBuilding } from '../scene/samples';
 import { type Season, useApp } from '../state';
-import { Figure, PrimaryButton, Segmented, Slider } from './controls';
+import { Field, Figure, PrimaryButton, Segmented, Slider } from './controls';
 import { UrbanStage } from './UrbanStage';
 
 export function BuildingView() {
@@ -180,17 +180,6 @@ export function BuildingView() {
         )}
         <p className="m-0 text-dim text-sm">{t(model ? 'building.modelNote' : 'building.note')}</p>
       </section>
-    </div>
-  );
-}
-
-function Field(p: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span aria-hidden="true" className="text-[15px] text-dim">
-        {p.label}
-      </span>
-      {p.children}
     </div>
   );
 }

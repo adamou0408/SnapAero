@@ -95,3 +95,12 @@ test('沒有風時，單側開窗靠溫差換氣：涼空氣由下方進、熱�
   expect(cd).toBeGreaterThan(0.4);
   expect(cd).toBeLessThan(0.75);
 }, 60_000);
+
+test('所有開口風壓相同時，仍靠溫差換氣，而不是只出不進', async () => {
+  const side = { wind: { speed: 3, directionDeg: 90, profile: 'uniform' as const } };
+  const { m } = await run(
+    room(['low', 'high'], { ...side, air: { temperatureC: 20, kinematicViscosity: 1.5e-5 } }, { start: 30, wall: 30 }),
+    15,
+  );
+  expect(m.airChangesPerHour).toBeGreaterThan(5);
+}, 60_000);

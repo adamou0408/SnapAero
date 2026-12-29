@@ -52,6 +52,8 @@ export function setupIndoor(scene: Scene): IndoorSetup {
       pressure.push(p);
     }
   }
+  // 只有壓差會推動空氣。以平均值為零點，求解才不必先把整間房子的壓力拉到同一個偏移量
+  const mean = pressure.reduce((a, b) => a + b, 0) / (pressure.length || 1);
   const isVent = new Set(cell);
   let air = 0;
   for (let c = 0; c < solid.length; c++) if (!solid[c] && !isVent.has(c)) air++;
@@ -76,7 +78,7 @@ export function setupIndoor(scene: Scene): IndoorSetup {
       normal: surfaces.normal,
       temperatureC: surfaces.temp,
     },
-    vents: { cell: Int32Array.from(cell), pressure: Float32Array.from(pressure) },
+    vents: { cell: Int32Array.from(cell), pressure: Float32Array.from(pressure, (p) => p - mean) },
     volume: air * dx ** 3,
   };
 }

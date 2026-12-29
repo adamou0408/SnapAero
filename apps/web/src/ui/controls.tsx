@@ -93,3 +93,14 @@ export function Figure(p: { name: string; value: string }) {
     </div>
   );
 }
+
+export function Field(p: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span aria-hidden="true" className="text-[15px] text-dim">
+        {p.label}
+      </span>
+      {p.children}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 export type { Facade } from './buildings.ts';
 export { type ColormapName, colormapCss, type Legend, sampleColormap } from './colormaps.ts';
+export { type IndoorHome, type IndoorMode, IndoorView, type IndoorViewOptions } from './indoor-view.ts';
 export { createRenderer, WebGPUUnavailableError } from './renderer.ts';
 export {
   type FlowReference,

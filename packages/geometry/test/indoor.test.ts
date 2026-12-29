@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { indoorGrid, loadGlb, loadIndoor, outwardOf } from '../src/index';
 
-const bytes = new Uint8Array(readFileSync(new URL('../../../apps/web/public/samples/two-bedroom.glb', import.meta.url)));
+const bytes = new Uint8Array(
+  readFileSync(new URL('../../../apps/web/public/samples/two-bedroom.glb', import.meta.url)),
+);
 
 /** Air cells reachable from the first air cell. */
 function connected({ occupancy, size: [nx, ny] }: ReturnType<typeof indoorGrid>['grid'], from: number) {
