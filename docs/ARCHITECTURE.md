@@ -46,7 +46,7 @@ SnapAero 本身採 Apache-2.0 授權（AdamOu，2026-12-29），可開源也可�
 | 介面 | Tailwind CSS v4、Radix UI、i18next（預設繁體中文） | |
 | GPU 運算 | WebGPU 運算著色器（WGSL） | iOS 26 起 Safari 預設支援，全球約 87% 瀏覽器支援。不支援的裝置 2D 改用 CPU 後端，3D 顯示相容性說明。不做 WebGL 解算器 |
 | 3D 繪圖 | Three.js 的 WebGPURenderer 加 React Three Fiber | 與解算器共用同一個 GPUDevice，流場直接當貼圖取樣，不讀回 CPU |
-| 數值方法 | 格子波茲曼法（LBM）：2D 用 D2Q9，3D 用 D3Q19，溫度用第二組分佈函數加 Boussinesq 浮力 | 適合 GPU、不需網格、可直接吃體素 |
+| 數值方法 | 2D 用格子波茲曼法（D2Q9）。3D 的流場方法由 `sim-core` 決定，溫度用有限體積法傳輸加 Boussinesq 浮力 | 適合 GPU、不需網格、可直接吃體素 |
 | 手機端去背 | MediaPipe Interactive Segmenter | 點一下選物體，離線可用 |
 | API | Hono 跑在 Cloudflare Workers，Zod 加 OpenAPI | |
 | 儲存與佇列 | Cloudflare R2（檔案）、D1（專案與工作紀錄）、Queues（工作佇列） | |
@@ -203,15 +203,17 @@ type: 'segment-hq' | 'image-to-3d' | 'city-voxels' | 'solve-3d'
 | 2D CPU | D2Q9，cumulant 碰撞 | 測試基準，也是沒有 WebGPU 的手機上的備援 |
 | 2D WebGPU | D2Q9 | 預設 |
 | 3D CPU | 壓力投影法加浮力 | 過渡用，讓 App 先能運作，之後作為交叉檢查 |
-| 3D WebGPU | D3Q19 加溫度分佈 | 目標後端 |
+| 3D WebGPU | 流場加有限體積法的溫度傳輸（van Leer 限制器），紊流與熱混合用渦黏模型 | 目標後端 |
 
 後端之間不要求逐格相同，但每個後端都要各自通過同一組已知案例，誤差在容許範圍內：
 
 - 平板間層流（Poiseuille）的速度剖面
 - 圓柱繞流的阻力係數與渦街頻率
 - 方腔頂蓋驅動流
-- 底部加熱的自然對流（Rayleigh–Bénard）起始條件
+- 浮力熱羽流或受熱街谷，與已發表的實驗或數值資料比較（3D 後端使用渦黏模型，沒有可設定的 Rayleigh 數，所以不用 Rayleigh–Bénard 起始條件）
 - 質量守恆與長時間穩定性
+
+這些案例要在 CI 自動執行。GPU 後端用 Playwright 加軟體 WebGPU 跑同一組案例，通過之前不能設為預設後端，只能當實驗選項。數值方法是 `sim-core` 的內部決定，只要 `SolverBackend` 介面與驗證案例不變，更換方法不需要改這份文件以外的任何模組。
 
 ## 9. 分期與待決定事項
 
