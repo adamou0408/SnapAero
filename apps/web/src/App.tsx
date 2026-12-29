@@ -1,9 +1,14 @@
+import { MediaPipeSegmenter } from '@snapaero/capture';
 import { CaptureFlow } from '@snapaero/capture/react';
 import type { Silhouette } from '@snapaero/schema';
 import { useTranslation } from 'react-i18next';
 import { type Mode, useApp } from './state';
+import { BuildingView } from './ui/BuildingView';
 import { Segmented } from './ui/controls';
 import { SectionView } from './ui/SectionView';
+
+const modelUrl = import.meta.env.VITE_SEGMENTER_MODEL;
+const createSegmenter = () => new MediaPipeSegmenter(modelUrl ? new URL(modelUrl, document.baseURI).href : undefined);
 
 export function App() {
   const { t } = useTranslation();
@@ -17,6 +22,7 @@ export function App() {
     return (
       <div className="h-dvh pt-[env(safe-area-inset-top)]">
         <CaptureFlow
+          createSegmenter={createSegmenter}
           mode={mode === 'section' ? 'object' : 'facade'}
           onComplete={done}
           onCancel={() => set({ capturing: false })}
@@ -38,7 +44,7 @@ export function App() {
           onChange={(m) => set({ mode: m })}
         />
       </header>
-      {mode === 'section' ? <SectionView /> : null}
+      {mode === 'section' ? <SectionView /> : <BuildingView />}
     </div>
   );
 }

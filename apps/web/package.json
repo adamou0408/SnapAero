@@ -7,9 +7,11 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build:embed": "node scripts/fetch-model.mjs && vite build --mode embed --outDir dist-embed"
   },
   "dependencies": {
+    "@snapaero/analysis": "workspace:*",
     "@snapaero/capture": "workspace:*",
     "@snapaero/geometry": "workspace:*",
     "@snapaero/schema": "workspace:*",

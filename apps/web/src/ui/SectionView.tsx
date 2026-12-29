@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { mirror, sampleCar } from '../scene/samples';
 import { useApp } from '../state';
-import { PrimaryButton, Segmented, Slider, Toggle } from './controls';
+import { Figure, PrimaryButton, Segmented, Slider, Toggle } from './controls';
 import { SectionLane } from './SectionLane';
 import { rampCss } from './section-painter';
 
@@ -128,15 +128,6 @@ export function SectionView() {
         )}
         <p className="m-0 text-dim text-sm">{t('section.note')}</p>
       </section>
-    </div>
-  );
-}
-
-function Figure(p: { name: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-dim text-sm">{p.name}</dt>
-      <dd className="m-0 font-semibold text-xl tabular-nums">{p.value}</dd>
     </div>
   );
 }

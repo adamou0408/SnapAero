@@ -1,6 +1,8 @@
+import type { Season } from '@snapaero/analysis';
 import type { Silhouette } from '@snapaero/schema';
 import { create } from 'zustand';
 
+export type { Season };
 export type Mode = 'section' | 'building';
 export type SectionLayer = 'wake' | 'speed' | 'pressure';
 
@@ -17,7 +19,7 @@ export interface AppState {
     windFromDeg: number;
     airC: number;
     hour: number;
-    season: 'summer' | 'equinox' | 'winter';
+    season: Season;
     facingDeg: number;
     depthM: number;
     layer: 'temperature' | 'speed';
