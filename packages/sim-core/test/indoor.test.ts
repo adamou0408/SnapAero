@@ -1,7 +1,8 @@
 import type { Scene } from '@snapaero/schema';
 import { expect, test } from 'vitest';
+import { Flow3D } from '../src/cpu/flow3d';
 import { CpuIndoorBackend } from '../src/cpu/indoor-backend';
-import { windPressure } from '../src/indoor-setup';
+import { setupIndoor, windPressure } from '../src/indoor-setup';
 
 /** 長 4、寬 3、高 2.4 公尺的密閉房間，x 兩端可各開一扇 1 × 1 公尺的窗。 */
 function room(windows: ('low' | 'high')[], over: Partial<Scene> = {}, temps = { start: 28, wall: 28 }): Scene {
@@ -103,4 +104,22 @@ test('所有開口風壓相同時，仍靠溫差換氣，而不是只出不進',
     15,
   );
   expect(m.airChangesPerHour).toBeGreaterThan(5);
+}, 60_000);
+
+test('穩定後，所有開口的淨流量為零', () => {
+  const u = setupIndoor(room(['low', 'high']));
+  const sim = new Flow3D({
+    size: u.size,
+    dx: u.dx,
+    solid: u.solid,
+    airTemp: 28,
+    wind: { speed: 0.3, dir: [0, 0], profile: 'uniform' },
+    surfaces: u.surfaces,
+    vents: u.vents,
+  });
+  while (sim.t < 40) sim.step();
+  const flows = sim.ventFlow(new Float32Array(u.vents.cell.length));
+  const inflow = flows.reduce((a, q) => a + Math.max(0, q), 0);
+  expect(inflow).toBeGreaterThan(0.3);
+  expect(Math.abs(flows.reduce((a, q) => a + q, 0)) / inflow).toBeLessThan(0.01);
 }, 60_000);
