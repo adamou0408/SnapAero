@@ -286,6 +286,8 @@ export class Flow3D {
       T2[c] += (temp[a] - T2[c]) * (1 - Math.exp(-rate));
     }
 
+    this.mixHeat(T2, dt);
+
     // 速度傳輸
     for (let k = 0; k < nz; k++)
       for (let j = 0; j < ny; j++)
@@ -366,6 +368,40 @@ export class Flow3D {
     this.bounds();
     this.project(28);
     this.t += dt;
+  }
+
+  /**
+   * 格子解析不到的小渦流會把熱帶離地面與牆面。渦流擴散係數隨離地高度增加（混合長度），
+   * 以相鄰兩格互換的方式計算：總熱量守恆，也不會產生新的極值。
+   */
+  private mixHeat(T: Float32Array, dt: number) {
+    const { nx, ny, nz, dx, solid, speed } = this;
+    const sz = nx * ny;
+    const rate = (0.04 * (speed + 0.5) * dt) / (dx * dx);
+    for (let k = 0; k < nz; k++)
+      for (let j = 0; j < ny; j++) {
+        const side = Math.min(0.25, rate * Math.min(15, (j + 0.5) * dx));
+        const up = Math.min(0.25, rate * Math.min(15, (j + 1) * dx));
+        for (let i = 0; i < nx; i++) {
+          const c = i + nx * (j + ny * k);
+          if (solid[c]) continue;
+          if (i < nx - 1 && !solid[c + 1]) {
+            const q = side * (T[c + 1] - T[c]);
+            T[c] += q;
+            T[c + 1] -= q;
+          }
+          if (j < ny - 1 && !solid[c + nx]) {
+            const q = up * (T[c + nx] - T[c]);
+            T[c] += q;
+            T[c + nx] -= q;
+          }
+          if (k < nz - 1 && !solid[c + sz]) {
+            const q = side * (T[c + sz] - T[c]);
+            T[c] += q;
+            T[c + sz] -= q;
+          }
+        }
+      }
   }
 
   /** 溫度取樣時忽略固體格，避免牆內數值滲到空氣中。 */

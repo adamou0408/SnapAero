@@ -16,7 +16,6 @@ export function UrbanStage(p: {
   const { layer: _layer, ...physics } = p.settings;
   const key = JSON.stringify(physics);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: key 代表所有會改變物理條件的設定
   useEffect(() => {
     const sim = new SimSession();
     sim.onError = (m) => report.current.onError(m);

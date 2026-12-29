@@ -3,7 +3,7 @@ import type { Silhouette } from '@snapaero/schema';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sampleBuilding } from '../scene/samples';
-import { useApp } from '../state';
+import { type Season, useApp } from '../state';
 import { Figure, PrimaryButton, Segmented, Slider } from './controls';
 import { UrbanStage } from './UrbanStage';
 
@@ -18,8 +18,11 @@ export function BuildingView() {
     sampleBuilding().then(setSample);
   }, []);
   const shape = facade ?? sample;
-  const pick = <T extends string>(key: string, values: readonly T[]) =>
-    values.map((v) => [v, t(`building.${key}.${v}`)] as const);
+  // 選項文字放在物件裡，整組取出再對應
+  const words = (key: 'building.from' | 'building.seasons' | 'building.facings') =>
+    t(key, { returnObjects: true }) as Record<string, string>;
+  const pick = <T extends string>(key: Parameters<typeof words>[0], values: readonly T[]) =>
+    values.map((v) => [v, words(key)[v]] as const);
   const deg = (v: number | null | undefined) => (v === null || v === undefined ? '…' : `${v.toFixed(0)}°C`);
   const quarter = ['0', '90', '180', '270'] as const;
 
@@ -78,7 +81,7 @@ export function BuildingView() {
           <Segmented
             label={t('building.windFrom')}
             value={String(b.windFromDeg)}
-            options={pick('from', quarter)}
+            options={pick('building.from', quarter)}
             onChange={(v) => setBuilding({ windFromDeg: Number(v) })}
           />
         </Field>
@@ -106,7 +109,7 @@ export function BuildingView() {
           <Segmented
             label={t('building.season')}
             value={b.season}
-            options={pick('seasons', ['summer', 'equinox', 'winter'])}
+            options={pick<Season>('building.seasons', ['summer', 'equinox', 'winter'])}
             onChange={(season) => setBuilding({ season })}
           />
         </Field>
@@ -114,7 +117,7 @@ export function BuildingView() {
           <Segmented
             label={t('building.facing')}
             value={String(b.facingDeg)}
-            options={pick('facings', quarter)}
+            options={pick('building.facings', quarter)}
             onChange={(v) => setBuilding({ facingDeg: Number(v) })}
           />
         </Field>
