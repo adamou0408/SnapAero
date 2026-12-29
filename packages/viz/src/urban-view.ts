@@ -1,6 +1,6 @@
 import type { FieldFrame, VoxelGrid } from '@snapaero/schema';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fract, fwidth, mix, positionWorld, select, smoothstep, uniform, vec3 } from 'three/tsl';
+import { fract, fwidth, min, mix, positionWorld, smoothstep, uniform, vec2, vec3 } from 'three/tsl';
 import {
   Color,
   DirectionalLight,
@@ -80,6 +80,8 @@ export class UrbanView {
   };
   private layers!: { lines: Streamlines; trails: Trails; ground: Slice; section: Slice };
   private sectionAt: number;
+  /** Air far above the roofs is undisturbed and would only hide the scene. */
+  private readonly flowHeight: number;
 
   mode: UrbanMode;
 
@@ -123,13 +125,14 @@ export class UrbanView {
       this.volume.mesh.renderOrder = 2;
       this.scene.add(this.volume.mesh);
     }
+    const { min, max } = solidBounds(aboveGround(o.buildings));
+    this.flowHeight = max[1] * 1.2;
     this.buildLayers();
 
     // Frame the buildings rather than the domain, which is mostly open air.
-    const { min, max } = solidBounds(aboveGround(o.buildings));
-    const reach = Math.max(max[0] - min[0], max[2] - min[2], max[1] - min[1]);
+    const reach = Math.max(max[0] - min[0], max[2] - min[2], (max[1] - min[1]) * 1.6);
     const target = new Vector3((min[0] + max[0]) / 2 + reach * 0.12, max[1] * 0.35, (min[2] + max[2]) / 2);
-    this.camera.position.set(target.x - reach * 0.75, target.y + reach * 0.95, target.z + reach * 1.75);
+    this.camera.position.set(target.x - reach * 0.66, target.y + reach * 0.86, target.z + reach * 1.55);
     this.camera.lookAt(target);
     if (o.controlsElement) {
       this.controls = new OrbitControls(this.camera, o.controlsElement);
@@ -185,7 +188,7 @@ export class UrbanView {
     this.camera.aspect = aspect;
     // Keep the whole block in view on a portrait phone.
     this.camera.fov =
-      aspect >= 1 ? 34 : Math.min(62, (2 * Math.atan(Math.tan((34 * Math.PI) / 360) / aspect) * 180) / Math.PI);
+      aspect >= 1 ? 34 : Math.min(54, (2 * Math.atan(Math.tan((34 * Math.PI) / 360) / aspect) * 180) / Math.PI);
     this.camera.updateProjectionMatrix();
   }
 
@@ -212,21 +215,23 @@ export class UrbanView {
       this.mode === 'surface'
         ? { kind: 'speed', range: this.styles.wind.range, colormap: 'wind' }
         : this.styles[this.mode];
-    const [, ey] = source.extent;
+    // Most lines carry air at the background temperature; keep them as context, not as the message.
+    const shadeOpacity = this.mode === 'temperature' ? ([0.14, 1] as const) : ([0.5, 1] as const);
     const lines = new Streamlines({
       source,
       reference,
       color,
       seeds: inletSeeds(source, 7, 26, {
-        maxHeight: ey * 0.75,
-        groundBias: 1.7,
+        maxHeight: this.flowHeight,
+        groundBias: 1.5,
         windDirectionDeg: this.windDirectionDeg,
       }),
       points: 170,
       stepCells: 0.8,
       widthPx: 2.2,
-      opacity: 0.8,
+      opacity: 0.85,
       pulse: 0.6,
+      shadeOpacity,
     });
     const trails = new Trails({
       source,
@@ -236,7 +241,9 @@ export class UrbanView {
       points: 14,
       widthPx: 1.6,
       opacity: 0.8,
-      groundBias: 1.8,
+      groundBias: 1.6,
+      maxHeight: this.flowHeight,
+      shadeOpacity,
     });
     const ground = new Slice({
       source,
@@ -245,8 +252,19 @@ export class UrbanView {
       axis: 'y',
       at: Math.max(PEDESTRIAN_HEIGHT, source.cellSize * 0.5),
       opacity: 0.8,
+      edgeFade: 0.16,
     });
-    const section = new Slice({ source, reference, color, axis: 'z', at: this.sectionAt, opacity: 0.85 });
+    const section = new Slice({
+      source,
+      reference,
+      color,
+      axis: 'z',
+      at: this.sectionAt,
+      opacity: 0.85,
+      // Background air stays clear, or the cut hides everything behind it.
+      fadeLow: this.mode === 'temperature' ? [0.02, 0.25] : undefined,
+      edgeFade: 0.08,
+    });
     ground.mesh.renderOrder = 1;
     section.mesh.renderOrder = 3;
     lines.mesh.renderOrder = 4;
@@ -311,7 +329,10 @@ export class UrbanView {
       const p = positionWorld as N;
       const at = vec3(p.x, this.source.cellSize * 0.5, p.z) as N;
       const heat = this.surface.color(at, this.styles.surface);
-      color = mix(color, heat, select(this.source.inside(at), this.floorTint, 0)) as N;
+      const uv = at.xz.sub(vec2(ox, oz)).div(vec2(ex, ez));
+      const near = min(uv, uv.oneMinus()) as N;
+      const edge = (smoothstep(0, 0.16, near.x) as N).mul(smoothstep(0, 0.16, near.y));
+      color = mix(color, heat, edge.mul(this.floorTint)) as N;
     }
     material.colorNode = color;
     const mesh = new Mesh(new PlaneGeometry(ex * 8, ez * 8), material);

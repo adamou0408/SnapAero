@@ -1,4 +1,4 @@
-import { positionWorld, smoothstep, texture, uniform, vec2 } from 'three/tsl';
+import { float, min, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
 import { colormapTexture } from './colormaps.ts';
 import { airMask, type FieldSource, type N } from './field-source.ts';
@@ -15,6 +15,8 @@ export interface SliceOptions {
   opacity?: number;
   /** Fade out the low part of the scale, so undisturbed air stays clear: [start, full] in 0..1. */
   fadeLow?: [number, number];
+  /** Fade towards the domain edges over this share of its size, instead of a hard border. */
+  edgeFade?: number;
 }
 
 /** A cut through the domain, coloured by one scalar. Drag it with `setPosition`. */
@@ -46,7 +48,15 @@ export class Slice {
     const t = normalizeNode(scalarNode(o.source, o.color.kind, o.reference, pos), this.lo, this.hi);
     material.colorNode = texture(this.lut, vec2(t, 0.5)).rgb as N;
     const fade = o.fadeLow ? smoothstep(o.fadeLow[0], o.fadeLow[1], t) : 1;
-    material.opacityNode = airMask(o.source, pos).mul(this.opacity).mul(fade) as N;
+    let edge = float(1) as N;
+    if (o.edgeFade) {
+      const uvw = pos.sub(vec3(ox, oy, oz)).div(vec3(ex, ey, ez));
+      const near = min(uvw, uvw.oneMinus()) as N;
+      const [a, b] =
+        o.axis === 'y' ? [near.x, near.z] : o.axis === 'z' ? [near.x, uvw.y.oneMinus()] : [near.z, uvw.y.oneMinus()];
+      edge = (smoothstep(0, o.edgeFade, a) as N).mul(smoothstep(0, o.edgeFade, b));
+    }
+    material.opacityNode = airMask(o.source, pos).mul(this.opacity).mul(fade).mul(edge) as N;
     material.transparent = true;
     material.depthWrite = false;
     material.side = DoubleSide;

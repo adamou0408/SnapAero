@@ -1,10 +1,11 @@
 // Runs the real solver on the demo scenes and stores the fields in dev/public/recorded (git-ignored).
-// Usage: node scripts/record.mjs car-a|car-b|city
+// Usage: node scripts/record.mjs car-a|car-b|city|tower
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const name = process.argv[2];
+const urban = name === 'city' || name === 'tower';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const vite = await createServer({
   root,
@@ -17,20 +18,21 @@ const { createBackend } = await vite.ssrLoadModule('@snapaero/sim-core');
 const scene =
   name === 'city'
     ? (await vite.ssrLoadModule('/dev/scenes/city.ts')).cityScene()
-    : (await vite.ssrLoadModule('/dev/scenes/car.ts')).carScene(name === 'car-b');
+    : name === 'tower'
+      ? (await vite.ssrLoadModule('/dev/scenes/city.ts')).towerScene()
+      : (await vite.ssrLoadModule('/dev/scenes/car.ts')).carScene(name === 'car-b');
 const backend = createBackend(scene, { aspect: 2.4 });
 const started = Date.now();
 await backend.init(scene);
-const settle = name === 'city' ? 1.5 : 3; // passes of the wind through the domain, by probe().warmup
 let steps = 0;
 while (Date.now() - started < 50_000) {
   backend.step(5);
   steps += 5;
   const { warmup } = await backend.probe();
-  if (warmup >= 1 && name === 'city') break;
-  if (warmup >= 1 && steps >= settle * 1500) break;
+  if (warmup >= 1 && urban) break;
+  if (warmup >= 1 && steps >= 4500) break;
 }
-const count = name === 'city' ? 1 : 60;
+const count = urban ? 1 : 60;
 const chunks = [];
 const times = [];
 let frame;

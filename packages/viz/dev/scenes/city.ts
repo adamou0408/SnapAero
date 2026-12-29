@@ -46,6 +46,18 @@ export function cityVoxels(): VoxelGrid {
   };
 }
 
+/** One building in the middle of open ground, for the photo-front view. */
+export function towerVoxels(): VoxelGrid {
+  const size: [number, number, number] = [20, 26, 14];
+  const occupancy = new Uint8Array(size[0] * size[1] * size[2]);
+  for (let k = 0; k < size[2]; k++)
+    for (let j = 0; j < size[1]; j++)
+      for (let i = 0; i < size[0]; i++)
+        if (j < 22 || (i >= 5 && i < 15 && k >= 4 && k < 11)) occupancy[cellIndex(i, j, k, size[0], size[1])] = 1;
+  return { occupancy, size, voxelSize: 1, origin: [-10, 0, -7], materials: { 1: { name: 'brick', albedo: 0.35 } } };
+}
+export const towerScene = (): Scene => ({ ...cityScene(), geometry: towerVoxels(), quality: 'standard' });
+
 export const CITY_AIR = 32;
 export const CITY_WIND = 3;
 export const CITY_SUN = 55;

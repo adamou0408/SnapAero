@@ -142,8 +142,11 @@ export class Buildings {
   private addFacade(f: Facade, grid: VoxelGrid, o: BuildingOptions): void {
     const { min, max } = solidBounds(grid);
     const r = f.rect ?? { x: min[0], y: min[1], width: max[0] - min[0], height: max[1] - min[1], z: max[2] };
-    const material = new MeshStandardNodeMaterial({ roughness: 0.9 });
-    let color = (texture(f.texture) as N).rgb;
+    const material = new MeshStandardNodeMaterial({ roughness: 0.9, alphaTest: 0.5 });
+    // A cut-out photo is see-through around the building.
+    const photo = texture(f.texture) as N;
+    material.opacityNode = photo.a;
+    let color = photo.rgb;
     if (o.surface) {
       const at = (positionWorld as N).add(vec3(0, 0, o.source.cellSize * 0.5));
       // Keep the photo readable under the heat colours.

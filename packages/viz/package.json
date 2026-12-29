@@ -8,10 +8,10 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "vite dev --host",
+    "demo": "vite dev --host",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "record": "node scripts/record.mjs car-a & node scripts/record.mjs car-b & node scripts/record.mjs city & wait",
+    "record": "node scripts/record.mjs car-a & node scripts/record.mjs car-b & node scripts/record.mjs city & node scripts/record.mjs tower & wait",
     "shots": "node scripts/shots.mjs"
   },
   "dependencies": {

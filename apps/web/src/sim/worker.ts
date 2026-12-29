@@ -9,9 +9,6 @@ async function requestGpu() {
   if (!adapter) return undefined;
   const { maxStorageBufferBindingSize, maxBufferSize } = adapter.limits;
   const device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize, maxBufferSize } });
-  device.lost.then(() => {
-    gpu = null;
-  });
   return device;
 }
 
@@ -19,6 +16,8 @@ let backend: SolverBackend | null = null;
 let current = 0;
 let stepMs = 4;
 let gpuRun = false;
+/** GPU 執行到一半失效（手機切到背景、記憶體不足、驅動重置）就不再使用，改由 CPU 重算。 */
+let gpuFailed = false;
 
 const send = (m: FromWorker, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
 const cpu = (h: FieldHandle) => {
@@ -32,32 +31,36 @@ const copy = (h: FieldHandle, into?: Float32Array) => {
   return into;
 };
 
+let started: Extract<ToWorker, { type: 'init' }> | null = null;
+async function init(m: Extract<ToWorker, { type: 'init' }>) {
+  started = m;
+  current = m.id;
+  backend?.dispose();
+  backend = null;
+  gpu ??= requestGpu().catch(() => undefined);
+  const device = m.scene.kind === '2d-section' || gpuFailed ? undefined : await gpu;
+  if (current !== m.id) return;
+  gpuRun = !!device;
+  const b = createBackend(m.scene, { aspect: m.aspect, device });
+  const info = await b.init(m.scene);
+  if (current !== m.id) return b.dispose();
+  backend = b;
+  stepMs = gpuRun ? 1 : 4;
+  const f = b.fields();
+  send({
+    type: 'ready',
+    id: m.id,
+    info,
+    dims: f.dims,
+    origin: f.origin,
+    solid: cpu(f.solid).slice(),
+    surface: f.surface,
+  });
+}
+
 self.onmessage = async ({ data: m }: MessageEvent<ToWorker>) => {
   try {
-    if (m.type === 'init') {
-      current = m.id;
-      backend?.dispose();
-      gpu ??= requestGpu().catch(() => undefined);
-      const device = m.scene.kind === '2d-section' ? undefined : await gpu;
-      if (current !== m.id) return;
-      const b = createBackend(m.scene, { aspect: m.aspect, device });
-      const info = await b.init(m.scene);
-      if (current !== m.id) return b.dispose();
-      backend = b;
-      gpuRun = info.backend === 'webgpu';
-      stepMs = gpuRun ? 1 : 4;
-      const f = b.fields();
-      send({
-        type: 'ready',
-        id: m.id,
-        info,
-        dims: f.dims,
-        origin: f.origin,
-        solid: cpu(f.solid).slice(),
-        surface: f.surface,
-      });
-      return;
-    }
+    if (m.type === 'init') return await init(m);
     if (!backend || m.id !== current) return;
     const start = performance.now();
     const n = Math.max(1, Math.min(gpuRun ? 40 : 12, Math.floor(m.budgetMs / stepMs)));
@@ -75,6 +78,15 @@ self.onmessage = async ({ data: m }: MessageEvent<ToWorker>) => {
       ...(temperature ? [temperature.buffer] : []),
     ]);
   } catch (e) {
-    send({ type: 'error', id: m.id, message: e instanceof Error ? e.message : String(e) });
+    let cause = e;
+    if (gpuRun && started && m.id === current) {
+      gpuFailed = true;
+      try {
+        return await init(started);
+      } catch (again) {
+        cause = again;
+      }
+    }
+    send({ type: 'error', id: m.id, message: cause instanceof Error ? cause.message : String(cause) });
   }
 };

@@ -38,6 +38,7 @@ const zh = {
     temperature: '氣溫',
     speed: '風速',
     surface: '表面溫度',
+    lost: '顯示晶片中斷太多次，請重新整理頁面再試。',
     unsupported: '這支手機的瀏覽器不支援 WebGPU，無法顯示立體畫面。iPhone 需要 iOS 26 以上。側面風洞仍可使用。',
     peak: '地面最大風速',
     rise: '空氣最多升溫',

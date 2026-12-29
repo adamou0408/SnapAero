@@ -111,3 +111,33 @@ export function carTexture(backwards: boolean): CanvasTexture {
   t.anisotropy = 4;
   return t;
 }
+
+/** A drawn brick front, standing in for the user's straightened photo. */
+export function facadeTexture(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1000;
+  c.height = 1100;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#b06a4c';
+  g.fillRect(0, 0, 1000, 1100);
+  g.fillStyle = '#8f523988';
+  for (let y = 0; y < 1100; y += 16) g.fillRect(0, y, 1000, 2);
+  for (let f = 0; f < 6; f++)
+    for (let b = 0; b < 5; b++) {
+      const x = 50 + b * 188;
+      const y = 60 + f * 160;
+      g.fillStyle = '#efe2d2';
+      g.fillRect(x - 10, y - 10, 168, 118);
+      g.fillStyle = (f * 3 + b * 5) % 7 === 0 ? '#f3c977' : '#35516a';
+      g.fillRect(x, y, 148, 98);
+      g.fillStyle = '#efe2d2';
+      g.fillRect(x + 70, y, 8, 98);
+    }
+  g.fillStyle = '#4b3026';
+  g.fillRect(0, 1010, 1000, 90);
+  g.fillStyle = '#a9c6d2';
+  for (let b = 0; b < 5; b++) g.fillRect(40 + b * 190, 1024, 160, 76);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}

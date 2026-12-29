@@ -1,13 +1,21 @@
-import { type Legend, SectionView, Stage, type UrbanMode, UrbanView } from '../src/index.ts';
-import { carTexture } from './car-art.ts';
+import { type Legend, SectionView, Stage, suggestTemperatureRange, type UrbanMode, UrbanView } from '../src/index.ts';
+import { carTexture, facadeTexture } from './art.ts';
+import { toGpuFrame } from './gpu-frame.ts';
 import { loadRecorded } from './recorded.ts';
 import { CAR_WIND, HEIGHT, WIDTH } from './scenes/car.ts';
-import { CITY_AIR, CITY_SUN, CITY_WIND, cityVoxels } from './scenes/city.ts';
+import { CITY_AIR, CITY_SUN, CITY_WIND, cityVoxels, towerVoxels } from './scenes/city.ts';
 
 const query = new URLSearchParams(location.search);
 const main = document.querySelector('main')!;
 const footer = document.querySelector('footer')!;
 const stages: Stage[] = [];
+// ?gpu hands fields over as raw GPU textures on a shared device instead of CPU arrays.
+const adapter = query.has('gpu') ? await navigator.gpu.requestAdapter() : null;
+const device = await adapter?.requestDevice();
+const load = async (name: string) => {
+  const frames = await loadRecorded(name);
+  return device ? frames.map((f) => toGpuFrame(device, f)) : frames;
+};
 
 async function pane(tag?: string): Promise<Stage> {
   const el = document.createElement('div');
@@ -21,7 +29,7 @@ async function pane(tag?: string): Promise<Stage> {
     el.append(t);
   }
   main.append(el);
-  const stage = await Stage.create(canvas);
+  const stage = await Stage.create(canvas, { device });
   stages.push(stage);
   return stage;
 }
@@ -38,7 +46,7 @@ async function car() {
     ['car-b', 'B　尖頭朝後'],
   ] as const) {
     const stage = await pane(tag);
-    const frames = await loadRecorded(name);
+    const frames = await load(name);
     const view = new SectionView({
       frame: frames[0],
       reference: { windSpeed: CAR_WIND, airDensity: 1.2 },
@@ -63,13 +71,15 @@ async function car() {
 
 async function city() {
   const stage = await pane();
-  const [frame] = await loadRecorded('city');
+  const tower = query.get('scene') === 'tower';
+  const [frame] = await load(tower ? 'tower' : 'city');
   const view = new UrbanView({
     frame,
-    buildings: cityVoxels(),
+    buildings: tower ? towerVoxels() : cityVoxels(),
+    facade: tower ? { texture: facadeTexture(), rect: { x: -10, y: 0, width: 20, height: 22, z: 7 } } : undefined,
     reference: { windSpeed: CITY_WIND, airDensity: 1.15 },
     mode: (query.get('mode') as UrbanMode) ?? 'temperature',
-    temperatureRange: [CITY_AIR, CITY_AIR + 6],
+    temperatureRange: device ? [32, 40] : suggestTemperatureRange(frame),
     surfaceRange: [CITY_AIR, 58],
     windRange: [0, 6],
     sunElevationDeg: CITY_SUN,

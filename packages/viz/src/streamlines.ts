@@ -33,6 +33,8 @@ export interface StreamlineOptions {
   opacity?: number;
   /** Moving pulses that show direction; 0 draws plain lines. */
   pulse?: number;
+  /** See RibbonOptions. */
+  shadeOpacity?: readonly [number, number];
   blending?: Blending;
   depthTest?: boolean;
 }
@@ -96,7 +98,7 @@ export class Streamlines {
     this.opacity = uniform(o.opacity ?? 0.8);
 
     const seedData = new Float32Array(count * 4);
-    o.seeds.forEach((s, i) => seedData.set(s, i * 4));
+    for (const [i, s] of o.seeds.entries()) seedData.set(s, i * 4);
     const seeds = instancedArray(seedData, 'vec4') as N;
     const path = instancedArray(count * M, 'vec4') as N;
     this.buffers = [seeds, path];
@@ -149,6 +151,7 @@ export class Streamlines {
         );
         return ends.mul(float(1 - pulse).add((phase as N).pow(3).mul(pulse)));
       },
+      shadeOpacity: o.shadeOpacity,
       blending: o.blending,
       depthTest: o.depthTest,
     });

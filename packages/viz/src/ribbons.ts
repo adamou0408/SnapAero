@@ -11,6 +11,7 @@ import {
   mix,
   screenSize,
   select,
+  smoothstep,
   texture,
   uv,
   varying,
@@ -40,6 +41,8 @@ export interface RibbonOptions {
   opacity: N;
   /** Opacity along the line; receives 0 at the head and 1 at the tail. */
   fade: (t: N, line: N) => N;
+  /** Opacity of the low and high ends of the colour scale; dims lines that carry no news. */
+  shadeOpacity?: readonly [number, number];
   blending?: Blending;
   depthTest?: boolean;
 }
@@ -85,9 +88,11 @@ export function createRibbons(o: RibbonOptions): Mesh {
   const alongLine = varying(line.toFloat()) as N;
   const side = (uv() as N).y.mul(2).sub(1).abs();
   material.colorNode = texture(o.colormap, vec2(shade, 0.5)).rgb as N;
+  const [low, high] = o.shadeOpacity ?? [1, 1];
   material.opacityNode = o
     .fade(t, alongLine)
     .mul(o.opacity)
+    .mul(mix(float(low), float(high), smoothstep(0.02, 0.35, shade)))
     .mul(mix(float(1), float(0), side.pow(3))) as N;
   material.transparent = true;
   material.depthWrite = false;
