@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snapaero-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+  },
+  "vars": {
+    // Address of services/ml. Set per environment; the token is the secret ML_TOKEN.
+    "ML_URL": "http://localhost:8000",
+    // Comma-separated origins that may call the API from a browser.
+    "ALLOWED_ORIGINS": "http://localhost:5173"
+  },
+  "secrets": { "required": ["ML_TOKEN"] },
+  // Results hold the requested position. Add a lifecycle rule that deletes them after
+  // one day: wrangler r2 bucket lifecycle add snapaero-assets expire-1d --expire-days 1
+  "r2_buckets": [{ "binding": "ASSETS", "bucket_name": "snapaero-assets" }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "snapaero",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "snapaero-jobs" }],
+    "consumers": [
+      { "queue": "snapaero-jobs", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 2, "retry_delay": 5 }
+    ]
+  },
+  "ratelimits": [{ "name": "WRITE_LIMIT", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  "triggers": { "crons": ["17 3 * * *"] }
+}

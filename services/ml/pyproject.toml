@@ -1,0 +1,36 @@
+[project]
+name = "snapaero-ml"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "numpy>=2",
+  "pyarrow>=18",
+  "rasterio>=1.4",
+  "shapely>=2",
+  "uvicorn>=0.32",
+]
+
+[project.optional-dependencies]
+# Land cover and tree height. Large (about 2 GB installed), so kept optional.
+surface = ["voxcity>=1.9,<2"]
+
+[dependency-groups]
+dev = ["httpx>=0.27", "pyproj>=3.7", "pytest>=8", "ruff>=0.8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/snapaero_ml"]
+
+[tool.pytest.ini_options]
+markers = ["network: downloads public map data"]
+addopts = "-m 'not network'"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

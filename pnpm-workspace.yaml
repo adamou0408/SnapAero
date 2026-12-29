@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+# Both install scripts only check a binary that is already an optional dependency.
+allowBuilds:
+  esbuild: false
+  workerd: false
