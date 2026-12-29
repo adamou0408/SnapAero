@@ -42,16 +42,33 @@ export function inletSeeds(
   { extent, origin }: Pick<FieldSource, 'extent' | 'origin'>,
   rows: number,
   columns: number,
-  opts: { maxHeight?: number; groundBias?: number; x?: number } = {},
+  opts: { maxHeight?: number; groundBias?: number; windDirectionDeg?: number } = {},
 ): [number, number, number][] {
   const top = Math.min(opts.maxHeight ?? extent[1], extent[1]);
+  const a = ((opts.windDirectionDeg ?? 0) * Math.PI) / 180;
+  const [dx, dz] = [Math.cos(a), Math.sin(a)];
+  // Half sizes just inside the domain, and half the width it shows to the wind.
+  const [hx, hz] = [extent[0] * 0.49, extent[2] * 0.49];
+  const reach = Math.abs(dz) * hx + Math.abs(dx) * hz;
   const out: [number, number, number][] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
+      const across = (((c + 0.5) / columns) * 2 - 1) * reach;
+      // Walk upwind from the far side of the across-wind line until the domain edge.
+      const [px, pz] = [-dz * across, dx * across];
+      const span = (p: number, d: number, h: number): [number, number] => {
+        if (Math.abs(d) < 1e-6) return Math.abs(p) <= h ? [-Infinity, Infinity] : [1, -1];
+        const [t0, t1] = [(-h - p) / d, (h - p) / d];
+        return t0 < t1 ? [t0, t1] : [t1, t0];
+      };
+      const [x0, x1] = span(px, dx, hx);
+      const [z0, z1] = span(pz, dz, hz);
+      const t = Math.max(x0, z0);
+      if (t > Math.min(x1, z1)) continue;
       out.push([
-        opts.x ?? origin[0] + extent[0] * 0.01,
+        origin[0] + extent[0] / 2 + px + dx * t,
         origin[1] + ((r + 0.5) / rows) ** (opts.groundBias ?? 1) * top,
-        origin[2] + ((c + 0.5) / columns) * extent[2],
+        origin[2] + extent[2] / 2 + pz + dz * t,
       ]);
     }
   }

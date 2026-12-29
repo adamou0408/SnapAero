@@ -31,3 +31,19 @@ export function facadeHeight(s: Silhouette) {
   const top = s.mask.indexOf(1);
   return ((s.groundY ?? s.height) - Math.floor(top / s.width)) * s.metersPerPixel;
 }
+
+/** 照片在世界座標的位置：extrudeSilhouette 讓輪廓左右置中，正面在 +z。 */
+export function facadeRect(s: Silhouette, scene: Scene) {
+  if ('mask' in scene.geometry) throw new Error('需要體素建築');
+  const { origin, size, voxelSize } = scene.geometry;
+  let left = s.width;
+  for (let i = 0; i < s.mask.length; i++) if (s.mask[i]) left = Math.min(left, i % s.width);
+  const m = s.metersPerPixel;
+  return {
+    x: origin[0] - left * m,
+    y: ((s.groundY ?? s.height) - s.height) * m,
+    width: s.width * m,
+    height: s.height * m,
+    z: origin[2] + size[2] * voxelSize,
+  };
+}

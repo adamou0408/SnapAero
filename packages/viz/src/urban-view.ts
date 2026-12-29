@@ -41,6 +41,8 @@ export interface UrbanViewOptions {
   surfaceRange?: [number, number];
   /** Colour scale ends in m/s. */
   windRange?: [number, number];
+  /** Where the wind blows to, turning from +x towards +z, as in `Scene.wind`. */
+  windDirectionDeg?: number;
   sunElevationDeg?: number;
   /** Direction of the sun, turning from +x towards +z, as in `Scene.thermal`. */
   sunAzimuthDeg?: number;
@@ -63,6 +65,7 @@ export class UrbanView {
   private readonly styles: Record<UrbanMode, ScalarStyle>;
   private readonly reference: FlowReference;
   private readonly particleCount: number;
+  private readonly windDirectionDeg: number;
   private readonly surface: SurfaceTemperature | null;
   private readonly walls: Buildings;
   private readonly volume: HeatVolume | null;
@@ -88,6 +91,7 @@ export class UrbanView {
     const oz = source.origin[2];
     this.reference = o.reference;
     this.particleCount = o.particles ?? 3500;
+    this.windDirectionDeg = o.windDirectionDeg ?? 0;
     this.timeScale = ex / o.reference.windSpeed / (o.transitSeconds ?? 9);
     this.sectionAt = oz + ez / 2;
     this.styles = {
@@ -213,7 +217,11 @@ export class UrbanView {
       source,
       reference,
       color,
-      seeds: inletSeeds(source, 7, 26, { maxHeight: ey * 0.75, groundBias: 1.7 }),
+      seeds: inletSeeds(source, 7, 26, {
+        maxHeight: ey * 0.75,
+        groundBias: 1.7,
+        windDirectionDeg: this.windDirectionDeg,
+      }),
       points: 170,
       stepCells: 0.8,
       widthPx: 2.2,

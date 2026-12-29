@@ -1,11 +1,14 @@
 import { MediaPipeSegmenter } from '@snapaero/capture';
 import { CaptureFlow } from '@snapaero/capture/react';
 import type { Silhouette } from '@snapaero/schema';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Mode, useApp } from './state';
-import { BuildingView } from './ui/BuildingView';
 import { Segmented } from './ui/controls';
 import { SectionView } from './ui/SectionView';
+
+// 3D 引擎較大，切到建築模式才下載
+const BuildingView = lazy(() => import('./ui/BuildingView').then((m) => ({ default: m.BuildingView })));
 
 const modelUrl = import.meta.env.VITE_SEGMENTER_MODEL;
 const createSegmenter = () => new MediaPipeSegmenter(modelUrl ? new URL(modelUrl, document.baseURI).href : undefined);
@@ -44,7 +47,13 @@ export function App() {
           onChange={(m) => set({ mode: m })}
         />
       </header>
-      {mode === 'section' ? <SectionView /> : <BuildingView />}
+      {mode === 'section' ? (
+        <SectionView />
+      ) : (
+        <Suspense fallback={<div className="flex-1" />}>
+          <BuildingView />
+        </Suspense>
+      )}
     </div>
   );
 }

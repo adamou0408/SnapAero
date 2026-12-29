@@ -1,11 +1,16 @@
 import type { Scene, SolverBackend } from '@snapaero/schema';
 import { CpuSectionBackend } from './cpu/section-backend';
 import { CpuUrbanBackend } from './cpu/urban-backend';
+import { GpuUrbanBackend } from './gpu/urban-backend';
 
 export { windAt } from './cpu/flow3d';
 export { sunlight } from './thermal';
 
-/** 解算器的唯一入口：呼叫端不需要知道用的是哪一種實作。目前都在 CPU 上執行，WebGPU 版完成後由這裡切換。 */
+/**
+ * 解算器的唯一入口：呼叫端不需要知道用的是哪一種實作。
+ * 建築有 device 時用 WebGPU，沒有時退回較粗的 CPU 版；側面風洞目前都在 CPU 上執行，手機也跑得動。
+ */
 export function createBackend(scene: Scene, options: { device?: GPUDevice; aspect?: number } = {}): SolverBackend {
-  return scene.kind === '2d-section' ? new CpuSectionBackend(options) : new CpuUrbanBackend();
+  if (scene.kind === '2d-section') return new CpuSectionBackend(options);
+  return options.device ? new GpuUrbanBackend(options.device) : new CpuUrbanBackend();
 }

@@ -145,6 +145,7 @@ export interface RawMetrics {
 export interface SolverBackend {
   init(scene: Scene, device?: GPUDevice): Promise<SolverInfo>;
   step(substeps: number): void;
+  /** 最新的流場。GPU 解算器的 cpu 資料是最近一次 probe() 讀回的內容。 */
   fields(): FieldFrame;
   probe(): Promise<RawMetrics>;
   dispose(): void;

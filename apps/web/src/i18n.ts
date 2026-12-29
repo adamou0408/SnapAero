@@ -37,6 +37,8 @@ const zh = {
     layer: '顏色',
     temperature: '氣溫',
     speed: '風速',
+    surface: '表面溫度',
+    unsupported: '這支手機的瀏覽器不支援 WebGPU，無法顯示立體畫面。iPhone 需要 iOS 26 以上。側面風洞仍可使用。',
     peak: '地面最大風速',
     rise: '空氣最多升溫',
     wall: '外牆最高溫',

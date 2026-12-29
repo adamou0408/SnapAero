@@ -54,6 +54,7 @@ export function BuildingView() {
           options={[
             ['temperature', t('building.temperature')],
             ['speed', t('building.speed')],
+            ['surface', t('building.surface')],
           ]}
           onChange={(layer) => setBuilding({ layer })}
         />

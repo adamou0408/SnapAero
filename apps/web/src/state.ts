@@ -22,7 +22,7 @@ export interface AppState {
     season: Season;
     facingDeg: number;
     depthM: number;
-    layer: 'temperature' | 'speed';
+    layer: 'temperature' | 'speed' | 'surface';
   };
   set: (patch: Partial<Omit<AppState, 'set' | 'setSection' | 'setBuilding'>>) => void;
   setSection: (patch: Partial<AppState['section']>) => void;
