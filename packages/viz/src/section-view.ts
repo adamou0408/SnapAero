@@ -78,7 +78,7 @@ export class SectionView {
       axis: 'z',
       at: z,
       color: { kind, range, colormap: info.colormap },
-      fadeLow: [0.04, 0.3],
+      fadeLow: [0.12, 0.42],
     });
     this.wake.mesh.renderOrder = 1;
 
@@ -95,7 +95,7 @@ export class SectionView {
       points: 420,
       stepCells: 1.1,
       widthPx: 1,
-      opacity: 0.16,
+      opacity: 0.09,
       blending: AdditiveBlending,
       depthTest: false,
     });
@@ -104,10 +104,10 @@ export class SectionView {
       source,
       reference: o.reference,
       color: speed,
-      count: o.particles ?? 2600,
+      count: o.particles ?? 2000,
       points: 22,
       widthPx: 1.3,
-      opacity: 0.6,
+      opacity: 0.24,
       blending: AdditiveBlending,
       depthTest: false,
     });
@@ -171,21 +171,15 @@ export class SectionView {
   }
 
   /**
-   * Fit the tunnel to a viewport of this aspect. Width always fits; a taller viewport shows more
-   * road below and more air above, never a stretched car.
+   * Fit the tunnel to a viewport of this aspect. Width always fits and the car is never stretched.
    */
   resize(aspect: number): void {
     const { x, y, width, height } = this.visible;
     const h = width / aspect;
-    const spare = h - height;
-    Object.assign(this.camera, {
-      left: x,
-      right: x + width,
-      bottom: y - Math.max(0, spare),
-      top: y + height + Math.min(0, spare),
-      near: 0.1,
-      far: 200,
-    });
+    // A tall viewport first shows more air, up to the tunnel's ceiling, then road.
+    const ceiling = this.source.origin[1] + this.source.extent[1];
+    const top = Math.min(Math.max(ceiling, y + height), y + h * 0.86);
+    Object.assign(this.camera, { left: x, right: x + width, bottom: top - h, top, near: 0.1, far: 200 });
     this.camera.position.set(0, 0, 100);
     this.camera.updateProjectionMatrix();
   }
@@ -213,7 +207,7 @@ export function defaultRange(kind: ScalarKind, ref: FlowReference): [number, num
     case 'speed':
       return [0, ref.windSpeed * 1.4];
     case 'wake-loss':
-      return [0, 160];
+      return [0, 150];
     case 'vorticity':
       return [0, ref.windSpeed * 6];
     case 'pressure':

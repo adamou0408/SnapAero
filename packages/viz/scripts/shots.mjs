@@ -19,8 +19,6 @@ const frames = Number(process.env.FRAMES ?? 90);
 const scale = Number(process.env.SCALE ?? 2);
 const server = await createServer({
   root,
-  publicDir: 'dev/public',
-  configFile: false,
   logLevel: 'silent',
   server: { port: 0 },
 });

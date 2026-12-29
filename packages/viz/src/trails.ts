@@ -29,6 +29,10 @@ export interface TrailOptions {
   opacity?: number;
   /** Greater than 1 concentrates particles near the ground, where people are. */
   groundBias?: number;
+  /** Metres above the domain floor; particles start below this. */
+  maxHeight?: number;
+  /** See RibbonOptions. */
+  shadeOpacity?: readonly [number, number];
   blending?: Blending;
   depthTest?: boolean;
 }
@@ -86,7 +90,7 @@ export class Trails {
             rnd(0).mul(ex).add(ox),
             rnd(1)
               .pow(o.groundBias ?? 1)
-              .mul(ey)
+              .mul(Math.min(ey, o.maxHeight ?? ey))
               .add(oy),
             source.dims === 3 ? rnd(2).mul(ez).add(oz) : float(oz + ez / 2),
           ),
@@ -112,6 +116,7 @@ export class Trails {
       widthPx: this.widthPx,
       opacity: this.opacity,
       fade: (t) => (smoothstep(1, 0.1, t) as N).mul(smoothstep(0, 0.03, t.add(0.02))),
+      shadeOpacity: o.shadeOpacity,
       blending: o.blending,
       depthTest: o.depthTest,
     });
