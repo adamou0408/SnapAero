@@ -1,0 +1,14 @@
+SnapAero
+Copyright 2026 AdamOu
+
+This product is licensed under the Apache License, Version 2.0.
+
+Third-party work this project builds on or learned from:
+- MediaPipe (Apache-2.0), Google
+- VoxCity (MIT), kunifujiwara
+- AEROLAB (MIT), Vishwesh Chinthukumar: reference for capture flow and teaching features
+- Building data: Overture Maps Foundation, including OpenStreetMap data (ODbL)
+
+No code from FluidX3D, Aervexel or Hunyuan3D-2 is used in this project.
+The lattice Boltzmann and thermal convection methods are implemented from
+published literature.

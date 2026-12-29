@@ -31,6 +31,8 @@ SnapAero 讓使用者用手機拍一張照片，就能看到空氣怎麼流過�
 | XLB（Autodesk） | Apache-2.0 | 雲端高解析度運算的候選基礎 |
 | Overture Maps 建築資料 | ODbL | 建築外框與高度來源。須標示出處，衍生資料庫須同樣開放 |
 
+SnapAero 本身採 Apache-2.0 授權（AdamOu，2026-12-29），可開源也可商用。所有相依套件必須是 MIT、Apache-2.0、BSD 這類寬鬆授權，引入新相依前先確認。第三方出處記在根目錄的 `NOTICE`。
+
 我們要整合的優點：AEROLAB 的手機拍照體驗與教學、Aervexel 的嚴謹比較流程、FluidX3D 等級的 3D 加熱對流視覺效果、VoxCity 的真實城市資料、TRELLIS.2 的單張照片轉 3D。目前沒有任何一個專案同時做到這五件事。
 
 ## 3. 技術棧
