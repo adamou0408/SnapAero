@@ -21,7 +21,7 @@ export interface HeatedSurfaces {
   normal: Float32Array;
 }
 
-const FACES = [
+export const FACES = [
   [-1, 0, 0],
   [1, 0, 0],
   [0, -1, 0],

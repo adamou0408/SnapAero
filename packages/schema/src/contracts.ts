@@ -71,8 +71,27 @@ export const Thermal = z.object({
 });
 export type Thermal = z.infer<typeof Thermal>;
 
+const Vec3 = z.tuple([z.number(), z.number(), z.number()]);
+
+/**
+ * 室內通風。geometry 裡牆外全部是實體，只有開著的對外門窗是空氣；
+ * 風壓由窗外風速、風向與開口朝向換算，air.temperatureC 是室外氣溫。
+ */
+export const Indoor = z.object({
+  /** 開著的對外開口，outward 是朝外的水平單位方向 [x, z]。 */
+  vents: z.array(z.object({ min: Vec3, max: Vec3, outward: z.tuple([z.number(), z.number()]) })),
+  /** 對外玻璃的範圍（不論開關），日照由此進入。 */
+  glazing: z.array(z.object({ min: Vec3, max: Vec3 })),
+  startTempC: z.number(),
+  /** 牆、地板、天花板沒有曬到太陽時的溫度。 */
+  wallTempC: z.number(),
+});
+export type Indoor = z.infer<typeof Indoor>;
+
 export const Scene = z.object({
-  kind: z.enum(['2d-section', '3d-object', '3d-urban']),
+  kind: z.enum(['2d-section', '3d-object', '3d-urban', '3d-indoor']),
+  /** kind 為 3d-indoor 時必填。 */
+  indoor: Indoor.optional(),
   geometry: z.union([Silhouette, VoxelGrid]),
   wind: z.object({
     /** 公尺每秒；log-law 時為離地 10 公尺的風速。 */
@@ -140,6 +159,8 @@ export interface RawMetrics {
   liftCoefficient?: number;
   /** 2D：物體後方 1.5 倍物高範圍內平均少掉的風速比例。 */
   wakeLossPct?: number;
+  /** 室內：每小時換氣次數（室外空氣流入量 ÷ 室內體積）。 */
+  airChangesPerHour?: number;
 }
 
 export interface SolverBackend {
